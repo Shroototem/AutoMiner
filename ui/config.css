@@ -1,0 +1,122 @@
+/* The settings screen (Config tab). Colours come from index.html. */
+#configPane { display: none; flex-direction: column; gap: 10px; padding: 10px 12px; overflow: hidden; color-scheme: dark; scrollbar-color: rgba(255, 255, 255, .22) transparent; }
+#configPane button, #configPane input, #configPane select { font: inherit; color: inherit; }
+#configPane [hidden] { display: none; }
+#configPane :focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+#configPane .btn.small { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.ctop { display: flex; align-items: center; gap: 10px; }
+.ctop .sp { flex: 1; }
+.ctop .cerr { flex: 1; min-width: 0; }
+.cerr { color: var(--red); font-size: 12px; }
+.cnote { margin: auto; color: var(--muted); }
+.cbody { flex: 1; min-height: 0; display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 14px; }
+.cbody.text { grid-template-columns: minmax(0, 1fr); }
+
+.cnav { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: thin; }
+.cnav small { color: var(--faint); font-size: 11px; padding: 8px 10px 4px; }
+.cnav small:first-child { padding-top: 0; }
+#configPane .cnavi { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border: 0; border-radius: 9px; background: none; color: var(--muted);
+  font-weight: 500; text-align: left; cursor: pointer; }
+#configPane .cnavi:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+#configPane .cnavi.on { background: rgba(251, 191, 36, .12); color: var(--text); }
+.cnavi.on svg { color: var(--amber); }
+.cnavi span { flex: 1; }
+.cdot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); }
+
+.cmain { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.cpick { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.chead h4 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.chead p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; max-width: 80ch; }
+.cown { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px; border-radius: 6px; background: rgba(96, 165, 250, .14); color: #bfdbfe; font-size: 11px; font-weight: 500; }
+#configPane .cown button { border: 0; background: none; color: var(--blue); font-size: 11px; cursor: pointer; padding: 1px 4px; }
+
+/* search and tabs */
+.cbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.csearch, .cselect, .cnum, .ctext { height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--stroke-2); background: rgba(0, 0, 0, .3); }
+#configPane .cnum { color: var(--text); }
+.csearch { flex: 1 1 200px; min-width: 0; font-size: 14px !important; }
+.csearch::placeholder, .ctext::placeholder, .cnum::placeholder { color: var(--muted); }
+.cselect { max-width: 180px; padding: 0 8px; }
+.cselect option { background: var(--glass-strong); }
+.ccount { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ctabs { display: flex; gap: 2px; flex-wrap: wrap; }
+#configPane .ctab { border: 0; background: none; color: var(--muted); font-weight: 600; font-size: 12px; padding: 5px 10px; border-radius: 8px; cursor: pointer; }
+#configPane .ctab:hover { color: var(--text); }
+#configPane .ctab.on { background: rgba(255, 255, 255, .09); color: var(--text); }
+.ctab i { font-style: normal; margin-left: 6px; color: var(--green); font-variant-numeric: tabular-nums; }
+
+/* groups */
+.cchips { display: flex; gap: 6px; align-items: center; overflow-x: auto; scrollbar-width: none; flex: none; }
+.cchips > * { flex: none; }
+.cchips:empty { display: none; }
+.clabel { color: var(--faint); font-size: 12px; margin-right: 2px; }
+.cchip { display: inline-flex; align-items: center; gap: 5px; height: 26px; border-radius: 7px; background: rgba(52, 211, 153, .1); border: 1px solid rgba(52, 211, 153, .25); font-size: 12px; white-space: nowrap; }
+.cchip.on { background: rgba(52, 211, 153, .24); border-color: var(--green); }
+.cchip canvas { margin-left: 5px; }
+.cchip .cname { padding: 0 0 0 8px; }
+.cchip canvas + .cname { padding-left: 0; }
+#configPane button.cname { border: 0; background: none; height: 100%; cursor: pointer; }
+.cchip small { color: var(--muted); margin-left: 6px; font-variant-numeric: tabular-nums; }
+#configPane button.cchip.add { padding: 0 9px; background: rgba(255, 255, 255, .05); border: 1px dashed var(--stroke-2); cursor: pointer; }
+#configPane button.cchip.add:hover { background: rgba(255, 255, 255, .1); }
+.cchip.add b { color: var(--green); }
+#configPane .cx { border: 0; background: none; color: var(--muted); width: 24px; height: 24px; padding: 0; font-size: 16px; line-height: 1; cursor: pointer; border-radius: 6px; }
+#configPane .cx:hover { color: #fca5a5; background: rgba(248, 113, 113, .18); }
+
+/* the creative-menu grid */
+.cwrap { position: relative; flex: 1; min-height: 110px; }
+.cgrid { position: absolute; inset: 0; overflow-y: auto; border-radius: 10px; background: rgba(0, 0, 0, .3); border: 1px solid var(--stroke); padding: 3px; scrollbar-width: thin; }
+.cinner { position: relative; }
+.cempty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
+#configPane .cslot { position: absolute; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border-radius: 6px; cursor: pointer;
+  background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .06); }
+.cslot canvas { opacity: .78; }
+#configPane .cslot:hover { background: rgba(255, 255, 255, .13); }
+.cslot:hover canvas, .cslot.on canvas { opacity: 1; }
+#configPane .cslot.on { background: rgba(52, 211, 153, .17); border-color: rgba(52, 211, 153, .75); }
+#configPane .cslot.on:hover { background: rgba(52, 211, 153, .28); }
+#configPane .cslot.grp { border-style: dashed; }
+.cslot.on::after, .cslot.no::after, .cslot.hunt::after { position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 4px; font: 700 10px/14px Inter, sans-serif; text-align: center; color: #06281c; }
+.cslot.on::after { content: "✓"; background: var(--green); }
+.cslot.no::after { content: "✕"; background: var(--red); color: #2b0909; }
+.cslot.hunt::after { content: ""; width: 8px; height: 8px; right: 4px; top: 4px; border-radius: 2px; transform: rotate(45deg); background: var(--amber); }
+.ctip { position: fixed; z-index: 20; display: none; pointer-events: none; max-width: 320px; padding: 8px 11px; border-radius: 9px; background: #0b0f16; border: 1px solid var(--stroke-2); box-shadow: var(--shadow); font-size: 12px; }
+.ctip b, .ctip span { display: block; overflow-wrap: anywhere; }
+.ctip b { font-size: 13px; font-weight: 600; }
+.ctip .m, .ctip .n { color: var(--muted); }
+.ctip .id { color: var(--faint); font: 11px "JetBrains Mono", monospace; margin-bottom: 4px; }
+.ctip .y { color: var(--green); }
+.ctip .w { color: var(--amber); }
+
+/* forms */
+.cform { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-right: 6px; }
+.cform .chead { margin-bottom: 6px; }
+.cfield { display: flex; align-items: center; justify-content: space-between; gap: 8px 24px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--stroke); max-width: 860px; }
+.chead + .cfield { border-top: 0; }
+.cinfo { flex: 1 1 240px; }
+.cinfo label { font-weight: 500; margin-right: 8px; }
+.cinfo p { margin: 1px 0 0; color: var(--muted); font-size: 12px; }
+.cunit { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+.cnum { width: 92px; font-variant-numeric: tabular-nums; }
+.cxyz { display: inline-flex; align-items: center; gap: 5px; }
+.cunit > span { min-width: 46px; }
+.ctext { width: 230px; max-width: 100%; }
+.cfield.wide .cctl { flex: 1 1 100%; }
+.ctext.wide { width: 100%; }
+#configPane .bad { border-color: var(--red); }
+.ctextarea { flex: 1; min-height: 0; resize: none; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--stroke-2); background: rgba(0, 0, 0, .3); color: var(--text);
+  font: 12px/1.5 "JetBrains Mono", monospace; tab-size: 2; white-space: pre; overflow: auto; }
+.cpick > p.muted { margin: 0; font-size: 12px; }
+
+.csave { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid var(--stroke); }
+.csave span { flex: 1; font-weight: 500; }
+#configPane .csave .btn { height: 32px; }
+#configPane .csave .btn.primary { color: #1a1205; }
+
+@media (max-width: 1500px) { #drawer.tall:not(.collapsed) { right: 14px; } } /* covers the view tools while the settings are open */
+@media (max-width: 900px) {
+  .cbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .cnav { flex-direction: row; overflow-x: auto; }
+  .cnav small { display: none; }
+  #configPane .cnavi { flex: none; }
+}

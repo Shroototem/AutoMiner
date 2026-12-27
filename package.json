@@ -1,0 +1,13 @@
+{
+  "name": "autominer-viewer",
+  "version": "1.0.0",
+  "description": "Server brain, 3D viewer and remote control for a swarm of AutoMiner ComputerCraft turtles",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
