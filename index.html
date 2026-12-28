@@ -622,7 +622,7 @@ function kind(pid) {
   if (!p) return "solid";
   const n = p.name;
   if (AIR.has(n)) return "air";
-  if (/:(water|lava|oil|fuel|cryo_fuel)$/.test(n)) return "fluid";
+  if (/:(water|lava|oil|fuel|cryo_fuel|bubble_column)$/.test(n)) return "fluid";
   if (hunted ? hunted(p) : /_ore$/.test(n)) return "ore";
   return "solid";
 }
@@ -675,7 +675,7 @@ function loadTex(id) { // "minecraft:block/grass_block_top"
 }
 // biome-style tints for grey textures (plains defaults)
 function tintOf(name) {
-  if (/:water$/.test(name)) return 0x3f76e4;
+  if (/:(water|bubble_column)$/.test(name)) return 0x3f76e4;
   if (/spruce_leaves/.test(name)) return 0x619961;
   if (/birch_leaves/.test(name)) return 0x80a755;
   if (/leaves|vine/.test(name)) return 0x77ab2f;
@@ -873,7 +873,7 @@ function lookOf(pid) {
     const f = face(info.tex && texLayer(info.tex, pid), info.tint ? new THREE.Color(tintOf(p.name)) : white);
     l.faces = [f, f, f, f];
   } else {
-    const water = /:water$/.test(p.name);
+    const water = /:(water|bubble_column)$/.test(p.name);
     l.faces = BOX_FACES.map((d) => {
       const f = (info && info.faces && info.faces[d]) || {};
       return face(f.tex && texLayer(f.tex, pid), f.tint || water ? new THREE.Color(tintOf(p.name)) : white);
