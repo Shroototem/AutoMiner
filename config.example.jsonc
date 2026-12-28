@@ -46,10 +46,9 @@
   // Everything else has a sensible default. To change one, add it here without the //.
   // "dimension": "overworld",  // the map is kept per dimension
   // "axis": "x",  // tunnels run east-west ("x") or north-south ("z")
-  // "docks": ["up","north","south","east","west"],  // chest sides turtles unload from
+  // "docks": ["up","north","south","east","west","down"],  // chest sides turtles unload from
   // "fuelDocks": ["up"],  // fuel chest sides turtles refuel from
-  // "minY": -62,  // never go through unknown blocks below this
-  // "maxY": 320,  // ... or above this
+  // "maxY": 320,  // never go through unknown blocks above this
   // "passable": ["minecraft:air","minecraft:cave_air","minecraft:water","minecraft:lava","minecraft:bubble_column"],  // blocks turtles move straight through
   // "useMinedFuel": true,  // burn mined fuel when low instead of walking home
   // "lavaRefuel": true,  // refuel from lava turtles see or have seen nearby (needs a bucket on board)
@@ -69,7 +68,7 @@
   // "unknownCost": 2.2,  // route planning: cost of an unknown block
   // "digCost": 2.2,  // route planning: cost of digging
   // "turnCost": 1,  // route planning: cost of a turn
-  // "heuristicWeight": 1.3,  // route planning: 1 = shortest route, higher = faster
+  // "heuristicWeight": 1.1,  // route planning: 1 = shortest route, higher = faster
   // "pathNodeLimit": 200000,  // route planning: most steps to try
   // "logLevel": 2,  // 1 important, 2 normal, 3 every move
 }

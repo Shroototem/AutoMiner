@@ -1,7 +1,6 @@
 /* The settings screen (Config tab). Colours come from index.html. */
 #configPane { display: none; flex-direction: column; gap: 10px; padding: 10px 12px; overflow: hidden; color-scheme: dark; scrollbar-color: rgba(255, 255, 255, .22) transparent; }
 #configPane button, #configPane input, #configPane select { font: inherit; color: inherit; }
-#configPane [hidden] { display: none; }
 #configPane :focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 #configPane .btn.small { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
 .ctop { display: flex; align-items: center; gap: 10px; }
@@ -52,9 +51,7 @@
 .clabel { color: var(--faint); font-size: 12px; margin-right: 2px; }
 .cchip { display: inline-flex; align-items: center; gap: 5px; height: 26px; border-radius: 7px; background: rgba(52, 211, 153, .1); border: 1px solid rgba(52, 211, 153, .25); font-size: 12px; white-space: nowrap; }
 .cchip.on { background: rgba(52, 211, 153, .24); border-color: var(--green); }
-.cchip canvas { margin-left: 5px; }
 .cchip .cname { padding: 0 0 0 8px; }
-.cchip canvas + .cname { padding-left: 0; }
 #configPane button.cname { border: 0; background: none; height: 100%; cursor: pointer; }
 .cchip small { color: var(--muted); margin-left: 6px; font-variant-numeric: tabular-nums; }
 #configPane button.cchip.add { padding: 0 9px; background: rgba(255, 255, 255, .05); border: 1px dashed var(--stroke-2); cursor: pointer; }

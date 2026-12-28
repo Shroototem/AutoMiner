@@ -55,34 +55,39 @@
 
   /* left column */
   #left { position: fixed; top: 84px; left: 14px; bottom: 14px; width: 330px; display: flex; flex-direction: column;
-    gap: 12px; overflow-y: auto; z-index: 4; scrollbar-width: none; }
+    gap: 10px; overflow-y: auto; z-index: 4; scrollbar-width: none; }
   #left::-webkit-scrollbar { display: none; }
-  .card { padding: 14px 16px; }
-  .card h3 { margin: 0 0 12px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  .card { flex: none; padding: 12px 14px; }
+  .card.grow { flex: 1 1 auto; min-height: 64px; display: flex; flex-direction: column; }
+  .card.grow .ores { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
+  .card h3 { margin: 0 0 9px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
     color: var(--faint); display: flex; align-items: center; justify-content: space-between; }
-  .hero { display: flex; gap: 16px; align-items: center; }
-  .ring { position: relative; width: 92px; height: 92px; flex: none; }
+  .hero { display: flex; gap: 14px; align-items: center; }
+  .ring { position: relative; flex: none; }
+  .ring, .ring svg { width: 72px; height: 72px; }
   .ring svg { transform: rotate(-90deg); }
   .ring .val { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
-  .ring .val b { font-size: 16px; display: block; }
+  .ring .val b { font-size: 14px; display: block; }
   .ring .val small { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
-  .facts { flex: 1; display: grid; gap: 8px; }
+  .facts { flex: 1; min-width: 0; display: grid; gap: 4px; }
   .fact small { display: block; color: var(--faint); font-size: 11px; }
   .fact b { font-weight: 600; font-variant-numeric: tabular-nums; }
   .compass { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
     background: rgba(255, 255, 255, .06); margin-left: 6px; vertical-align: middle; }
   .compass svg { transition: transform .4s; }
-  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .kpi { padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, .035); border: 1px solid var(--stroke); }
-  .kpi small { display: block; color: var(--faint); font-size: 10.5px; margin-bottom: 2px; }
-  .kpi b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .kpi { padding: 7px 8px; border-radius: 10px; min-width: 0; background: rgba(255, 255, 255, .035); border: 1px solid var(--stroke); }
+  .kpi small { display: block; color: var(--faint); font-size: 10px; margin-bottom: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
   .kpi.accent b { color: var(--amber); }
-  .inv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .slot { position: relative; aspect-ratio: 1; border-radius: 10px; background: rgba(0, 0, 0, .28);
+  .inv { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+  .inv.all { max-height: max(196px, 26vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+  .slot { position: relative; aspect-ratio: 1; border-radius: 7px; background: rgba(0, 0, 0, .28);
     border: 1px solid var(--stroke); display: grid; place-items: center; min-height: 0; overflow: hidden; }
   .slot img { position: absolute; inset: 20%; width: 60%; height: 60%; image-rendering: pixelated;
     object-fit: cover; object-position: top; } /* (animated icons are tall strips: show the first frame) */
-  .slot .n { position: absolute; right: 5px; bottom: 3px; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000; }
+  .slot .n { position: absolute; right: 3px; bottom: 1px; font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #000; }
   .slot .fb { font-size: 9px; color: var(--muted); text-align: center; padding: 2px; line-height: 1.1; }
   .slot.keep { border-color: rgba(251, 191, 36, .35); background: rgba(251, 191, 36, .06); }
   .ores { display: grid; gap: 6px; }
@@ -120,6 +125,7 @@
   #drawer { position: fixed; left: 358px; right: 278px; bottom: 14px; z-index: 4; display: flex; flex-direction: column;
     height: 300px; transition: height .25s ease; overflow: hidden; }
   #drawer.collapsed { height: 46px; }
+  #drawer.tall:not(.collapsed) { height: min(calc(100vh - 98px), 780px); }
   .tabs { display: flex; align-items: center; gap: 4px; padding: 6px; border-bottom: 1px solid var(--stroke); }
   .tab { padding: 6px 12px; border-radius: 8px; color: var(--muted); cursor: pointer; font-weight: 600; font-size: 12px;
     display: inline-flex; gap: 6px; align-items: center; }
@@ -131,6 +137,13 @@
   .logline.l1 .m { color: var(--amber); }
   .logline.l3 .m { color: var(--faint); }
   .logline .m.ore { color: var(--green); }
+  #turtlesPane { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px 18px; align-content: start; padding-top: 12px; }
+  .acts { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
+  .acts h4 { flex: 0 0 100%; margin: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .acts h4 span { color: var(--text); }
+  .acts .btn { height: 30px; padding: 0 11px; gap: 6px; font-size: 12px; }
+  .acts .btn .i { width: 14px; height: 14px; }
+  .acts .posform { flex: 0 0 100%; margin: 4px 0 0; }
   #consolePane { display: none; flex-direction: column; padding: 0; }
   #conOut { flex: 1 1 0; min-height: 0; overflow: auto; padding: 8px 14px; margin: 0; font: 12px/1.6 "JetBrains Mono", monospace; white-space: pre-wrap; }
   #conOut .in { color: var(--amber); }
@@ -169,8 +182,7 @@
   #tip small { display: block; color: var(--muted); font-family: "JetBrains Mono", monospace; }
 
   /* fleet */
-  .vsep { width: 1px; height: 24px; background: var(--stroke-2); margin: 0 2px; align-self: center; }
-  .fleet { display: grid; gap: 6px; }
+  .fleet { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); max-height: 24vh; overflow-y: auto; scrollbar-width: thin; }
   .frow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 11px; cursor: pointer;
     background: rgba(255, 255, 255, .035); border: 1px solid var(--stroke); transition: background .15s, border-color .15s; }
   .frow:hover { background: rgba(255, 255, 255, .07); }
@@ -191,13 +203,10 @@
   .frow .rs svg { width: 14px; height: 14px; }
   .frow .rs:hover { background: rgba(251, 191, 36, .2); color: var(--amber); }
   .frow .del:hover { background: rgba(248, 113, 113, .2); color: #fca5a5; }
-  .frow .rm[hidden], .linkbtn[hidden] { display: none; }
   .frow .fs small { color: var(--faint); font-size: 10.5px; font-variant-numeric: tabular-nums; }
   .bar { height: 5px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; margin-bottom: 3px; }
   .bar i { display: block; height: 100%; background: linear-gradient(90deg, #fcd34d, #f59e0b); }
   .hint { color: var(--muted); font-size: 12px; line-height: 1.6; }
-  .hint code { display: block; margin: 6px 0; padding: 7px 9px; border-radius: 8px; background: rgba(0, 0, 0, .35);
-    color: var(--amber); font: 11.5px "JetBrains Mono", monospace; user-select: all; overflow-x: auto; white-space: nowrap; }
   [hidden] { display: none !important; }
   #allBtns { display: contents; }
   #allRow { margin-bottom: 6px; }
@@ -209,7 +218,6 @@
   .areabox .bar i { background: #7dd3fc; }
   .install { margin-top: 8px; }
   .install .hint { display: block; margin-bottom: 5px; }
-  .install .hint[hidden] { display: none; }
   .installrow { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border-radius: 8px; background: rgba(0, 0, 0, .35); }
   .installrow .lbl { color: var(--faint); font-size: 10.5px; white-space: nowrap; }
   .installrow code { flex: 1; min-width: 0; color: var(--amber); font: 11px "JetBrains Mono", monospace; user-select: all;
@@ -220,7 +228,6 @@
   .copybtn.ok { background: rgba(52, 211, 153, .25); }
   .linkbtn { background: none; border: 0; color: var(--blue); font: inherit; font-size: 11px; cursor: pointer; padding: 0 0 0 8px;
     text-transform: none; letter-spacing: 0; }
-  .posform[hidden] { display: none; }
   .posform { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 12px; }
   .posform .ptxt { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
   .posform input, .posform select { height: 32px; min-width: 0; padding: 0 8px; border-radius: 8px; border: 1px solid var(--stroke-2);
@@ -229,28 +236,8 @@
   .posform .xyz { grid-column: 1 / -1; }
   .posform .btn { height: 32px; justify-content: center; }
   .chk { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; margin-right: 6px; cursor: pointer; }
-  /* compact layout: everything fits in the window */
-  #left { gap: 10px; }
-  #left > .card { flex: none; padding: 12px 14px; }
-  #left > .card.grow { flex: 1 1 auto; min-height: 64px; display: flex; flex-direction: column; }
-  #left > .card.grow .ores { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
-  #left .card h3 { margin-bottom: 9px; }
   .sub { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
-  .fleet { grid-template-columns: minmax(0, 1fr); max-height: 24vh; overflow-y: auto; scrollbar-width: thin; }
-  .ring, .ring svg { width: 72px; height: 72px; }
-  .ring .val b { font-size: 14px; }
-  .hero { gap: 14px; }
-  .facts { gap: 4px; }
-  .kpis.k4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .kpis.k4 .kpi { padding: 7px 8px; border-radius: 10px; min-width: 0; }
-  .kpis.k4 .kpi small { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kpis.k4 .kpi b { font-size: 14px; }
-  .inv { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
-  .slot { border-radius: 7px; }
-  .slot .n { right: 3px; bottom: 1px; font-size: 10px; }
   #allRow.on + .fleet { max-height: 14vh; } /* room for the shared inventory */
-  .inv.all { max-height: max(196px, 26vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
-  #drawer.tall:not(.collapsed) { height: min(calc(100vh - 98px), 780px); }
   .segbtn { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .3); border: 1px solid var(--stroke); }
   .segbtn button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 12px;
     padding: 5px 10px; border-radius: 7px; cursor: pointer; }
@@ -310,19 +297,13 @@
   <div class="actions">
     <button id="bStart" class="btn primary"><svg class="i"><use href="#i-play"/></svg><span>Start</span></button>
     <button id="bPause" class="btn"><svg class="i"><use href="#i-pause"/></svg><span>Pause</span></button>
-    <button id="bHome" class="btn danger"><svg class="i"><use href="#i-home"/></svg>Home &amp; stop</button>
-    <button id="bFind" class="btn" title="The missing turtles go straight up to the open sky. There your minimap shows where they are, and they come home" hidden><svg class="i"><use href="#i-search"/></svg><span>Find missing</span></button>
-    <span id="allBtns"><span class="vsep"></span>
-    <button id="bStartAll" class="btn" title="Start every online turtle"><svg class="i"><use href="#i-play"/></svg>All</button>
-    <button id="bHomeAll" class="btn danger" title="Send every turtle home to unload, then stop"><svg class="i"><use href="#i-home"/></svg>All</button></span>
+    <button id="bHome" class="btn danger" title="Go back to the chest to unload, then stop"><svg class="i"><use href="#i-home"/></svg>Home &amp; stop</button>
   </div>
 </header>
 
 <aside id="left">
   <section class="card glass">
-    <h3>Fleet <span class="sub"><span id="fleetSum"></span>
-      <button id="bUpdateAll" class="linkbtn" title="Install the latest agent on every online turtle (they reboot)">update all</button>
-      <button id="bClearOffline" class="linkbtn" title="Remove every offline turtle from the list" hidden>clear offline</button></span></h3>
+    <h3>Fleet <span class="sub"><span id="fleetSum"></span></span></h3>
     <div id="areaBox" class="areabox" title="Blocks in the mining area that turtles have looked at or dug" hidden>
       <div><span>Area searched</span><b id="areaPct"></b></div><div class="bar"><i id="areaBar"></i></div></div>
     <div id="findBox" class="areabox" hidden><div><span id="findTxt"></span><b id="findNum"></b></div><small id="findInfo"></small></div>
@@ -340,15 +321,7 @@
   </section>
 
   <section class="card glass">
-    <h3><span id="botName">Turtle</span> <span class="sub"><span id="age"></span>
-      <button id="bUpdate" class="linkbtn" title="Install the latest agent on this turtle (it reboots)">update</button>
-      <button id="bPosToggle" class="linkbtn" title="Tell the server where this turtle is">set position</button></span></h3>
-    <form id="posForm" class="posform" hidden>
-      <div class="ptxt">Where is this turtle? (F3 in game. A placed turtle faces away from you.)</div>
-      <input id="pxyz" class="xyz" placeholder="x y z  - paste e.g. -21 97 -44" autocomplete="off" spellcheck="false">
-      <select id="pf"><option value="0">North</option><option value="1">East</option><option value="2">South</option><option value="3">West</option></select>
-      <button class="btn primary">Set</button>
-    </form>
+    <h3><span id="botName">Turtle</span> <span class="sub"><span id="age"></span></span></h3>
     <div class="hero">
       <div class="ring">
         <svg width="72" height="72" viewBox="0 0 92 92">
@@ -360,8 +333,8 @@
         <div class="val"><div><b id="fuelPct">-</b><small>fuel</small></div></div>
       </div>
       <div class="facts">
-        <div class="fact"><small id="posLbl">Position</small><b id="pos" class="mono">-</b><span class="compass"><svg class="i" id="compass" style="width:12px;height:12px;color:var(--amber)"><use href="#i-arrow"/></svg></span></div>
-        <div class="fact"><small>Fuel level<button id="bRefuel" class="linkbtn" title="Burn the fuel in its inventory (up to a full tank)">refuel</button></small><b id="fuelTxt">-</b></div>
+        <div class="fact"><small id="posLbl">Position</small><b id="pos" class="mono">-</b><span class="compass"><svg class="i" id="facing" style="width:12px;height:12px;color:var(--amber)"><use href="#i-arrow"/></svg></span></div>
+        <div class="fact"><small>Fuel level</small><b id="fuelTxt">-</b></div>
         <div class="fact"><small>Mining heights</small><b id="levels">-</b></div>
       </div>
     </div>
@@ -369,7 +342,7 @@
 
   <section class="card glass">
     <h3>Stats <span id="rate" class="sub"></span></h3>
-    <div class="kpis k4">
+    <div class="kpis">
       <div class="kpi accent" title="Ores mined by this turtle"><small>Ores</small><b id="k-ores">-</b></div>
       <div class="kpi" title="Blocks dug"><small>Dug</small><b id="k-dug">-</b></div>
       <div class="kpi" title="Moves"><small>Moves</small><b id="k-moves">-</b></div>
@@ -427,14 +400,43 @@
 <div id="flySpeed" role="status"></div>
 <section id="drawer" class="glass">
   <div class="tabs">
-    <div class="tab on" data-p="log"><svg class="i"><use href="#i-list"/></svg>Activity log</div>
+    <div class="tab on" data-p="turtles"><svg class="i"><use href="#i-pick"/></svg>Turtles</div>
+    <div class="tab" data-p="log"><svg class="i"><use href="#i-list"/></svg>Activity log</div>
     <div class="tab" data-p="console"><svg class="i"><use href="#i-term"/></svg>Console</div>
     <div class="tab" data-p="config"><svg class="i"><use href="#i-layers"/></svg>Config</div>
     <div class="sp"></div>
-    <label class="chk" id="allLogsBox" title="Show every turtle's log, not just the selected one"><input type="checkbox" id="allLogs"> all turtles</label>
+    <label class="chk" id="allLogsBox" style="display:none" title="Show every turtle's log, not just the selected one"><input type="checkbox" id="allLogs"> all turtles</label>
     <button class="btn icon" id="bDrawer" title="Collapse" style="height:30px;width:30px"><svg class="i" id="chev"><use href="#i-chev"/></svg></button>
   </div>
-  <div id="logPane" class="pane"></div>
+  <div id="turtlesPane" class="pane">
+    <div class="acts">
+      <h4>Fuel, water and moving <span id="actWho"></span></h4>
+      <button id="bCall" class="btn" title="Come to where the camera is and go on mining from there (Ctrl + Space)"><svg class="i"><use href="#i-target"/></svg>Call to camera</button>
+      <button id="bFill" class="btn"><svg class="i"><use href="#i-flame"/></svg><span>Refuel</span></button>
+      <button id="bDry" class="btn"><svg class="i"><use href="#i-drop"/></svg><span>Remove water</span></button>
+    </div>
+    <div class="acts" id="oneActs">
+      <h4>Setup</h4>
+      <button id="bUpdate" class="btn" title="Install the latest program on this turtle (it reboots)"><svg class="i"><use href="#i-restart"/></svg>Update</button>
+      <button id="bPosToggle" class="btn" title="Tell the server where this turtle is"><svg class="i"><use href="#i-target"/></svg>Set position</button>
+      <form id="posForm" class="posform" hidden>
+        <div class="ptxt">Where is this turtle? (F3 in game. A placed turtle faces away from you.)</div>
+        <input id="pxyz" class="xyz" placeholder="x y z  - paste e.g. -21 97 -44" autocomplete="off" spellcheck="false">
+        <select id="pf"><option value="0">North</option><option value="1">East</option><option value="2">South</option><option value="3">West</option></select>
+        <button class="btn primary">Set</button>
+      </form>
+    </div>
+    <div class="acts">
+      <h4>Every turtle</h4>
+      <span id="allBtns">
+      <button id="bStartAll" class="btn" title="Start every online turtle"><svg class="i"><use href="#i-play"/></svg>Start all</button>
+      <button id="bHomeAll" class="btn danger" title="Send every turtle home to unload, then stop"><svg class="i"><use href="#i-home"/></svg>All home &amp; stop</button></span>
+      <button id="bUpdateAll" class="btn" title="Install the latest program on every online turtle (they reboot)"><svg class="i"><use href="#i-restart"/></svg>Update all</button>
+      <button id="bClearOffline" class="btn" title="Remove every offline turtle from the list" hidden><svg class="i"><use href="#i-x"/></svg>Clear offline</button>
+      <button id="bFind" class="btn" title="The missing turtles go straight up to the open sky. There your minimap shows where they are, and they come home" hidden><svg class="i"><use href="#i-search"/></svg><span>Find missing</span></button>
+    </div>
+  </div>
+  <div id="logPane" class="pane" style="display:none"></div>
   <div id="consolePane" class="pane">
     <div class="quick">
       <button data-c="status">status</button><button data-c="fuel">fuel</button><button data-c="start">start</button>
@@ -457,6 +459,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { parseList } from "/ui/match.js";
 
 const $ = (id) => document.getElementById(id);
 const DIRS = ["North", "East", "South", "West"];
@@ -473,6 +476,14 @@ function toast(msg, kind = "info", ms = 3800) {
   $("toasts").append(el);
   setTimeout(() => { el.style.transition = "opacity .3s"; el.style.opacity = "0"; setTimeout(() => el.remove(), 300); }, ms);
 }
+
+// Ask the server for something. Always answers { ok, output }.
+async function post(url, body) {
+  try {
+    return await (await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  } catch (e) { return { ok: false, output: "Could not reach the server: " + e }; }
+}
+const report = (r, ms) => toast(String(r.output || r.error || (r.ok ? "Done" : "Failed")).trim(), r.ok ? "ok" : "err", ms);
 
 // ---------------------------------------------------------------- install command
 // Turtles reach the server through the Minecraft host: this machine, unless the server runs with --public.
@@ -545,8 +556,9 @@ addEventListener("resize", () => {
 
 // ---------------------------------------------------------------- cutaway (whole blocks, in the shader)
 const CUT_MAX = 32; // most turtles the cutaway follows at once
-const CUT = { centers: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector3(1e9, 1e9, 1e9)) }, n: { value: 0 }, radius: { value: 6 }, on: { value: 1 } };
-const CUT_GLSL = `uniform vec3 uCutC[${CUT_MAX}]; uniform int uCutN; uniform float uCutR; uniform float uCutOn;
+const CUT = { ab: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector4()) }, // (from the camera to the turtle, and 1 / its length squared)
+  centers: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector3(1e9, 1e9, 1e9)) }, n: { value: 0 }, radius: { value: 6 }, on: { value: 1 } };
+const CUT_GLSL = `uniform vec3 uCutC[${CUT_MAX}]; uniform int uCutN; uniform float uCutR; uniform float uCutOn; uniform vec4 uCutAB[${CUT_MAX}];
   bool cutAt(vec3 c) { // is the block centred here cut away?
     if (uCutOn < 0.5) return false;
     for (int i = 0; i < ${CUT_MAX}; i++) {
@@ -554,45 +566,56 @@ const CUT_GLSL = `uniform vec3 uCutC[${CUT_MAX}]; uniform int uCutN; uniform flo
       vec3 dv = c - uCutC[i];
       if (dot(dv, dv) < uCutR * uCutR) return true;
       // keep a clear line of sight from the camera to the turtle
-      vec3 ab = uCutC[i] - cameraPosition;
-      float t = dot(c - cameraPosition, ab) / dot(ab, ab);
-      if (t > 0.0 && t < 1.0 && distance(c, cameraPosition + ab * t) < uCutR * 0.75) return true;
+      vec3 ap = c - cameraPosition;
+      float t = dot(ap, uCutAB[i].xyz) * uCutAB[i].w;
+      if (t > 0.0 && t < 1.0) { vec3 q = ap - uCutAB[i].xyz * t; if (dot(q, q) < uCutR * uCutR * 0.5625) return true; }
     }
     return false;
   }`;
-const cutUniforms = (sh) => Object.assign(sh.uniforms, { uCutC: CUT.centers, uCutN: CUT.n, uCutR: CUT.radius, uCutOn: CUT.on });
+const cutUniforms = (sh) => Object.assign(sh.uniforms, { uCutC: CUT.centers, uCutN: CUT.n, uCutR: CUT.radius, uCutOn: CUT.on, uCutAB: CUT.ab });
 
 // ---------------------------------------------------------------- world data
-const OFF = 131072, SPAN = 262144;
-const keyOf = (x, y, z) => ((x + OFF) * SPAN + (z + OFF)) * 4096 + (y + 2048);
-const cells = new Map();   // key -> pid
-const byPid = new Map();   // pid -> Map(key -> [x,y,z])
+// In chunks of 16x16x16: one number per block (its place in `pal`, 0 = never seen).
+const chunks = new Map(); // key -> { x, y, z, ids, pids, parts }
+const chunkKey = (cx, cy, cz) => ((cx + 2097152) * 4194304 + (cz + 2097152)) * 512 + (cy + 256);
+const placeOf = (x, y, z) => (x & 15) | ((z & 15) << 4) | ((y & 15) << 8); // in `ids` (the same order as in /api/world.bin)
+let mapped = 0, pidCount = []; // blocks on the map, and per type
+let lastKey = NaN, lastChunk = null;
+function chunkOf(cx, cy, cz) { // (remembers the last one)
+  const k = chunkKey(cx, cy, cz);
+  if (k !== lastKey) { lastKey = k; lastChunk = chunks.get(k) || null; }
+  return lastChunk;
+}
+function cellAt(x, y, z) {
+  if (y < -2048 || y > 2047) return 0;
+  const c = chunkOf(x >> 4, y >> 4, z >> 4);
+  return c ? c.ids[placeOf(x, y, z)] : 0;
+}
+function newChunk(cx, cy, cz, ids) {
+  const c = { x: cx * 16, y: cy * 16, z: cz * 16, ids, pids: new Set(), parts: {} }; // (pids: every type that is or was in it)
+  chunks.set(chunkKey(cx, cy, cz), c);
+  lastKey = NaN;
+  return c;
+}
 let pal = [], sliceY = 321;
 const show = { solid: true, ore: true, air: false, fluid: true };
 const AIR = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
 
-// Ores are whatever "Ores to hunt" says (same rules as compile() in lib/config.js).
+// Ores are whatever "Ores to hunt" says.
 let hunted = null, huntKey = "";
 function setHunted(list) {
   const key = JSON.stringify(list || []);
   if (key === huntKey) return;
   huntKey = key;
-  const exact = new Set(), except = new Set(), globs = [], tags = [];
-  for (const e of (list || []).flatMap((e) => (typeof e === "string" ? [e] : (e && e.names) || []))) {
-    if (e.startsWith("!")) except.add(e.slice(1));
-    else if (e.startsWith("#")) tags.push(e.slice(1));
-    else if (e.includes("*")) globs.push(new RegExp("^" + e.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$"));
-    else exact.add(e);
-  }
+  const { exact, except, wide } = parseList(list);
   const memo = new Map();
   hunted = (p) => {
     let v = memo.get(p);
-    if (v === undefined) memo.set(p, v = !except.has(p.name) && (exact.has(p.name) || globs.some((g) => g.test(p.name)) || tags.some((t) => p.tags.includes(t))));
+    if (v === undefined) memo.set(p, v = !except.has(p.name) && (exact.has(p.name) || wide.some((w) => (w.re ? w.re.test(p.name) : p.tags.includes(w.group)))));
     return v;
   };
-  looks.clear();
-  looksChanged();
-  legendSoon();
+  looks.length = 0;
+  rebuildAll();
 }
 function kind(pid) {
   const p = pal[pid];
@@ -611,15 +634,23 @@ function hashColor(s) {
 
 // ---------------------------------------------------------------- block looks (from the game's models)
 const loader = new THREE.TextureLoader();
-const infoCache = new Map(), infoPending = new Map();
-function getInfo(name) {
-  if (infoCache.has(name)) return Promise.resolve(infoCache.get(name));
-  if (!infoPending.has(name)) {
-    infoPending.set(name, fetch(`/api/block?id=${encodeURIComponent(name)}`)
-      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
-      .then((info) => { infoCache.set(name, info); infoPending.delete(name); return info; }));
-  }
-  return infoPending.get(name);
+const infoCache = new Map(); // block name -> how it looks (null: not known)
+let infoWant = new Set(), infoTimer = null;
+function wantInfo(name) { // asked for all together
+  if (infoCache.has(name)) return;
+  infoWant.add(name);
+  if (!infoTimer) infoTimer = setTimeout(async () => {
+    infoTimer = null;
+    const all = [...infoWant];
+    infoWant = new Set();
+    for (let i = 0; i < all.length; i += 100) {
+      const part = all.slice(i, i + 100);
+      const got = await fetch(`/api/blocks?ids=${part.join(",")}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      for (const n of part) infoCache.set(n, got[n] || null);
+      const names = new Set(part);
+      looksChanged(pal.flatMap((p, pid) => (p && names.has(p.name) ? [pid] : [])));
+    }
+  }, 10);
 }
 const texLoads = new Map();
 function loadTex(id) { // "minecraft:block/grass_block_top"
@@ -685,13 +716,20 @@ function layerFrom(img, w, h) { // the first frame of an image or canvas
   for (let i = 3; i < d.length; i += 4) if (d[i] < 128) { opaque = false; break; }
   return { layer: newLayer(d), opaque };
 }
-function texLayer(id) { // null until the texture has loaded
-  if (!texLayers.has(id)) {
-    texLayers.set(id, null);
-    const [ns, p] = id.split(":");
-    loadImage(`/texid/${ns}/${p}`).then((img) => { if (img) { texLayers.set(id, layerFrom(img, img.width, img.height)); looksChanged(); } });
+const texUsers = new Map(); // texture key -> block types that wait for it
+function waitTex(key, pid, load) {
+  if (!texLayers.has(key)) {
+    texLayers.set(key, null);
+    texUsers.set(key, new Set());
+    load().then((l) => { if (l) { texLayers.set(key, l); looksChanged(texUsers.get(key)); } texUsers.delete(key); });
   }
-  return texLayers.get(id);
+  const l = texLayers.get(key);
+  if (!l) texUsers.get(key)?.add(pid);
+  return l;
+}
+function texLayer(id, pid) { // null until the texture has loaded
+  const [ns, p] = id.split(":");
+  return waitTex(id, pid, () => loadImage(`/texid/${ns}/${p}`).then((img) => img && layerFrom(img, img.width, img.height)));
 }
 const cubeGeo = new THREE.BoxGeometry(1, 1, 1);
 const airGeo = new THREE.BoxGeometry(0.3, 0.3, 0.3);
@@ -744,19 +782,13 @@ function chestFaces(sheet) {
   }
   return chestCache.get(sheet);
 }
-function chestLayers(sheet) { // like texLayer, for the six chest faces
-  const key = "chest|" + sheet;
-  if (!texLayers.has(key)) {
-    texLayers.set(key, null);
-    chestFaces(sheet).then((f) => {
-      if (!f) return;
-      const done = new Map(f.map((c) => [c, null]));
-      for (const c of done.keys()) done.set(c, layerFrom(c, c.width, c.height));
-      texLayers.set(key, f.map((c) => done.get(c)));
-      looksChanged();
-    });
-  }
-  return texLayers.get(key);
+function chestLayers(sheet, pid) { // like texLayer, for the six chest faces
+  return waitTex("chest|" + sheet, pid, () => chestFaces(sheet).then((f) => {
+    if (!f) return null;
+    const done = new Map(f.map((c) => [c, null]));
+    for (const c of done.keys()) done.set(c, layerFrom(c, c.width, c.height));
+    return f.map((c) => done.get(c));
+  }));
 }
 function chestMats(sheet) { // for the home chest marker (not part of the map)
   const mats = Array.from({ length: 6 }, () => {
@@ -787,11 +819,43 @@ function chestMats(sheet) { // for the home chest marker (not part of the map)
 
 // ---- how each block type is drawn
 const BOX_FACES = ["east", "west", "up", "down", "south", "north"]; // BoxGeometry face order
-const FACE_KEY = [131072 * 2 * 4096, -131072 * 2 * 4096, 1, -1, 4096, -4096]; // the neighbour's key, per face (see keyOf)
+const FACE_DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const FACE_AT = [[15, 15], [15, 0], [3840, 3840], [3840, 0], [240, 240], [240, 0]]; // per face: `place & mask === value` means the neighbour is in the next chunk
+const FACE_STEP = [1, -1, 256, -256, 16, -16], FACE_WRAP = [-15, 15, -3840, 3840, -240, 240]; // the neighbour's place in the same chunk, and in the next one
 const SHAPE = { cube: 0, chest: 6, cross: 12, air: 16 }; // first face of each shape in the shader's table
-const looks = new Map(); // pid -> { k, shape, solid, faces: [{ layer, opaque, r, g, b }] }
+const looks = []; // pid -> { k, shape, solid, fluid, high, faces: [{ layer, opaque, r, g, b }] }
+// How high a fluid stands in a block (0-1), like in the game: lower the further it is from its source. Open blocks 0, others -1.
+// (x, y, z in chunk c; most of the time that's all it needs)
+function fluidHeight(name, c, x, y, z) {
+  const inside = x >= 0 && x < 16 && z >= 0 && z < 16, at = x | (z << 4) | (y << 8), pid = inside ? c.ids[at] : cellAt(c.x + x, c.y + y, c.z + z);
+  if (!pid) return -1;
+  const l = lookOf(pid);
+  if (l.fluid !== name) return l.k === "air" ? 0 : -1;
+  const up = inside && y < 15 ? c.ids[at + 256] : cellAt(c.x + x, c.y + y + 1, c.z + z);
+  return up && lookOf(up).fluid === name ? 1 : l.high;
+}
+// The height at the four corners of a fluid block (so its surface slopes the way it flows), 1-15 each, in one number for the shader.
+function fluidTop(name, c, x, y, z) {
+  const own = fluidHeight(name, c, x, y, z);
+  if (own === 1) return 0xffff;
+  const w = fluidHeight(name, c, x - 1, y, z), e = fluidHeight(name, c, x + 1, y, z), n = fluidHeight(name, c, x, y, z - 1), so = fluidHeight(name, c, x, y, z + 1);
+  let top = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = i & 1 ? e : w, b = i & 2 ? so : n, d = a > 0 || b > 0 ? fluidHeight(name, c, x + (i & 1 ? 1 : -1), y, z + (i & 2 ? 1 : -1)) : -1;
+    let v = 15;
+    if (a !== 1 && b !== 1 && d !== 1) {
+      let k = own >= 0.8 ? 10 : 1, sum = own * k, all = k;
+      if (a >= 0) { k = a >= 0.8 ? 10 : 1; sum += a * k; all += k; }
+      if (b >= 0) { k = b >= 0.8 ? 10 : 1; sum += b * k; all += k; }
+      if (d >= 0) { k = d >= 0.8 ? 10 : 1; sum += d * k; all += k; }
+      v = Math.max(1, Math.round(sum / all * 15));
+    }
+    top |= v << (i * 4);
+  }
+  return top;
+}
 function lookOf(pid) {
-  let l = looks.get(pid);
+  let l = looks[pid];
   if (l) return l;
   const p = pal[pid] || { name: "unknown:block", tags: [] };
   const k = kind(pid), info = infoCache.get(p.name), plain = hashColor(p.name);
@@ -801,32 +865,46 @@ function lookOf(pid) {
   l = { k, shape: "cube", solid: false, faces: [] };
   if (k === "air") l.shape = "air";
   else if (info && info.shape === "chest") {
-    const t = chestLayers(info.sheet), wood = new THREE.Color(0x8a5a2b);
+    const t = chestLayers(info.sheet, pid), wood = new THREE.Color(0x8a5a2b);
     l.shape = "chest";
     l.faces = BOX_FACES.map((_, i) => (t ? face(t[i], white) : { layer: 0, opaque: true, r: wood.r, g: wood.g, b: wood.b }));
   } else if (info && info.shape === "cross") {
     l.shape = "cross";
-    const f = face(info.tex && texLayer(info.tex), info.tint ? new THREE.Color(tintOf(p.name)) : white);
+    const f = face(info.tex && texLayer(info.tex, pid), info.tint ? new THREE.Color(tintOf(p.name)) : white);
     l.faces = [f, f, f, f];
   } else {
     const water = /:water$/.test(p.name);
     l.faces = BOX_FACES.map((d) => {
       const f = (info && info.faces && info.faces[d]) || {};
-      return face(f.tex && texLayer(f.tex), f.tint || water ? new THREE.Color(tintOf(p.name)) : white);
+      return face(f.tex && texLayer(f.tex, pid), f.tint || water ? new THREE.Color(tintOf(p.name)) : white);
     });
-    l.clear = k === "fluid" && !/:lava$/.test(p.name); // see-through (lava is not, like in the game)
-    l.solid = !l.clear && l.faces.every((f) => f.opaque); // hides what is behind it
+    l.fluid = k === "fluid" ? p.name : null;
+    l.high = (p.level > 0 && p.level < 8 ? 8 - p.level : 8) / 9; // how high it stands
+    l.clear = l.fluid && !/:lava$/.test(p.name); // see-through (lava is not, like in the game)
+    l.solid = !l.fluid && l.faces.every((f) => f.opaque); // hides what is behind it
   }
-  looks.set(pid, l);
+  const ten = (v) => Math.round(Math.min(1, v) * 1023);
+  for (const f of l.faces) f.tint = ten(f.r) | ten(f.g) << 10 | ten(f.b) << 20;
+  looks[pid] = l;
   return l;
 }
+const stale = new Set(); // block types that look different now: only the chunks they're in are built again
 let looksTimer = null;
-function looksChanged() { // a model or texture arrived
-  if (!looksTimer) looksTimer = setTimeout(() => { looksTimer = null; looks.clear(); rebuildAll(); }, 120);
+function looksChanged(pids) { // a model or texture arrived
+  for (const pid of pids) stale.add(pid);
+  if (stale.size && !looksTimer) looksTimer = setTimeout(() => {
+    looksTimer = null;
+    for (const pid of stale) looks[pid] = undefined;
+    for (const c of chunks.values()) for (const pid of stale) if (c.pids.has(pid)) { markAround(c); break; }
+    stale.clear();
+    legendSoon();
+  }, 120);
 }
 
 // ---- materials: every instance is one face, placed by the vertex shader.
-// aPos = x, y, z in the chunk + code (shape face | 32 buried | 64 never cut); aTex = r, g, b, texture layer
+// A face is four numbers in one big table on the graphics card (made in buildChunk): where it is from
+// mapBase (x | z << 16), code | texture layer << 7 | y << 19 (code: shape face | 32 buried | 64 never cut),
+// a fluid's corner heights, and its colour (10 bits each).
 const faceP = [], faceN = [];
 for (const geo of [cubeGeo, chestGeo, crossGeo, crossGeo, airGeo]) {
   const P = geo.attributes.position, N = geo.attributes.normal, back = geo === crossGeo && faceN.length === 14; // (crosses show both sides)
@@ -835,26 +913,37 @@ for (const geo of [cubeGeo, chestGeo, crossGeo, crossGeo, airGeo]) {
     faceN.push(new THREE.Vector3().fromBufferAttribute(N, i).multiplyScalar(back ? -1 : 1));
   }
 }
-function blockMat(mat, name) {
+const faceTex = { value: null };
+function blockMat(mat, name, cut = true) {
   mat.onBeforeCompile = (sh) => {
     cutUniforms(sh);
-    Object.assign(sh.uniforms, { uTex: texArr, uP: { value: faceP }, uNrm: { value: faceN } });
+    Object.assign(sh.uniforms, { uTex: texArr, uFaces: faceTex, uP: { value: faceP }, uNrm: { value: faceN } });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
-        attribute vec4 aPos; attribute vec4 aTex;
+        #undef USE_BATCHING
+        uniform highp usampler2D uFaces;
+        const int CORNERS[6] = int[6](0, 2, 1, 2, 3, 1);
         uniform vec3 uP[${faceP.length}]; uniform vec3 uNrm[${faceN.length}];
         varying vec2 vTexUv; flat varying float vLayer; flat varying vec3 vTint; flat varying float vOre;
-        ${CUT_GLSL}`)
+        ${cut ? CUT_GLSL : ""}`)
       .replace("void main() {", `void main() {
-        int code = int(aPos.w + 0.5), face = code & 31, corner = int(position.x + 0.5);
-        vec3 faceNormal = uNrm[face];
+        int nr = gl_VertexID / 6, corner = CORNERS[gl_VertexID % 6];
+        uvec4 f = texelFetch(uFaces, ivec2(nr & 255, nr >> 8), 0);
+        int code = int(f.y & 127u), face = code & 31, tops = int(f.z & 65535u);
+        vec3 spot = vec3(ivec3(int(f.x & 65535u) - 32768, int(f.y >> 19) - 4096, int(f.x >> 16) - 32768)) + 0.5;
+        vec3 faceNormal = uNrm[face], at = uP[face * 4 + corner];
         vTexUv = vec2(float(corner & 1), float(corner >> 1));
+        if (tops != 0) {
+          float high = float((tops >> ((at.x > 0.0 ? 4 : 0) + (at.z > 0.0 ? 8 : 0))) & 15) / 15.0;
+          if (at.y > 0.0) at.y = high - 0.5;
+          if (face != 2 && face != 3) vTexUv.y *= high;
+        }
         if (face == 14 || face == 15) vTexUv.x = 1.0 - vTexUv.x;
-        vLayer = aTex.w; vTint = aTex.rgb; vOre = (code & 64) != 0 ? 1.0 : 0.0;`)
+        vLayer = float((f.y >> 7) & 4095u); vTint = vec3(float(f.w & 1023u), float((f.w >> 10) & 1023u), float(f.w >> 20)) / 1023.0; vOre = (code & 64) != 0 ? 1.0 : 0.0;`)
       .replace("#include <beginnormal_vertex>", "vec3 objectNormal = faceNormal;")
-      .replace("#include <begin_vertex>", "vec3 transformed = aPos.xyz + uP[face * 4 + corner];")
-      .replace("#include <project_vertex>", `#include <project_vertex>
-        vec3 cell = (modelMatrix * vec4(aPos.xyz, 1.0)).xyz;
+      .replace("#include <begin_vertex>", "vec3 transformed = spot + at;")
+      .replace("#include <project_vertex>", !cut ? "#include <project_vertex>" : `#include <project_vertex>
+        vec3 cell = (modelMatrix * vec4(spot, 1.0)).xyz;
         // cut blocks disappear; a buried face only shows when the block covering it is cut
         if (face < 16 && (((code & 64) == 0 && cutAt(cell)) || ((code & 32) != 0 && !cutAt(cell + faceNormal)))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
     sh.fragmentShader = sh.fragmentShader
@@ -864,136 +953,243 @@ function blockMat(mat, name) {
       .replace("#include <map_fragment>", name === "air" ? "" : "diffuseColor *= texture(uTex, vec3(vTexUv, vLayer)) * vec4(vTint, 1.0);")
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += vec3(0.016) * vOre; // ores glow a little");
   };
-  mat.customProgramCacheKey = () => "block-" + name;
+  mat.customProgramCacheKey = () => "block-" + name + (cut ? "" : "-whole");
   return mat;
 }
-const blockMats = {
-  opaque: blockMat(new THREE.MeshLambertMaterial(), "opaque"), // (no discard: hidden pixels are skipped early)
-  cutout: blockMat(new THREE.MeshLambertMaterial({ alphaTest: 0.5 }), "cutout"),
-  fluid: blockMat(new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.65, depthWrite: false }), "fluid"),
-  air: blockMat(new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.22, depthWrite: false }), "air"),
-};
+const makeMats = (cut) => ({
+  opaque: blockMat(new THREE.MeshLambertMaterial(), "opaque", cut), // (no discard: hidden pixels are skipped early)
+  cutout: blockMat(new THREE.MeshLambertMaterial({ alphaTest: 0.5 }), "cutout", cut),
+  fluid: blockMat(new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.65, depthWrite: false }), "fluid", cut),
+  air: blockMat(new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.22, depthWrite: false }), "air", cut),
+});
+const blockMats = makeMats(true), wholeMats = makeMats(false); // (whole: for chunks the cutaway doesn't reach)
 
 // ---------------------------------------------------------------- the map, in chunks of 16x16x16
 // Off-screen chunks are skipped, and faces between two solid blocks are only drawn
-// where the cutaway opens them up. A changed chunk is rebuilt before the next draw.
-const chunks = new Map(); // "cx,cy,cz" -> { x, y, z, cells: Map(key -> [x, y, z, pid]), parts, dirty }
-const dirtyChunks = new Set();
-const chunkAt = (x, y, z) => chunks.get(`${x >> 4},${y >> 4},${z >> 4}`);
+// where the cutaway opens them up. Changed chunks are rebuilt together, at most 8 times a second.
+const dirtyChunks = new Set(), BUILD_MS = 120;
+let nextBuild = 0, buildTimer = null;
 const visible = (k, y) => show[k] && y < sliceY;
 const markDirty = (c) => { if (c) { dirtyChunks.add(c); invalidate(); } };
-function chunkSet(k, cell) {
-  const [x, y, z] = cell, id = `${x >> 4},${y >> 4},${z >> 4}`;
-  let c = chunks.get(id);
-  if (!c) chunks.set(id, c = { x: (x >> 4) * 16, y: (y >> 4) * 16, z: (z >> 4) * 16, cells: new Map(), parts: {} });
-  c.cells.set(k, cell);
-  if (bulk) return; // (everything is built at the end)
-  markDirty(c);
-  // the chunk next door may have a face against this block
-  if ((x & 15) === 0) markDirty(chunkAt(x - 1, y, z)); else if ((x & 15) === 15) markDirty(chunkAt(x + 1, y, z));
-  if ((y & 15) === 0) markDirty(chunkAt(x, y - 1, z)); else if ((y & 15) === 15) markDirty(chunkAt(x, y + 1, z));
-  if ((z & 15) === 0) markDirty(chunkAt(x, y, z - 1)); else if ((z & 15) === 15) markDirty(chunkAt(x, y, z + 1));
+const nextTo = (c, i) => chunks.get(chunkKey((c.x >> 4) + FACE_DIR[i][0], (c.y >> 4) + FACE_DIR[i][1], (c.z >> 4) + FACE_DIR[i][2]));
+const markAround = (c) => { markDirty(c); for (let i = 0; i < 6; i++) markDirty(nextTo(c, i)); };
+// What a chunk is built in: numbers per face, as many as have been needed so far.
+class Faces {
+  constructor() { this.a = new Uint32Array(8192); this.n = 0; }
+  add(place, code, more, tint) {
+    const i = this.n;
+    if (i + 4 > this.a.length) { const o = this.a; this.a = new Uint32Array(o.length * 2); this.a.set(o); }
+    const a = this.a;
+    a[i] = place; a[i + 1] = code; a[i + 2] = more; a[i + 3] = tint;
+    this.n = i + 4;
+  }
 }
-const lists = Object.fromEntries(Object.keys(blockMats).map((n) => [n, { open: [], buried: [] }]));
-function buildChunk(c) {
-  for (const l of Object.values(lists)) l.open.length = l.buried.length = 0;
-  for (const [key, [x, y, z, pid]] of c.cells) {
-    const l = lookOf(pid);
+let mapBase = null; // corner of the first chunk: faces are placed from there (+ 32768, so it's never below 0)
+const lists = Object.fromEntries(Object.keys(blockMats).map((n) => [n, { open: new Faces(), buried: new Faces() }]));
+const beside = [null, null, null, null, null, null];
+function buildChunk(c, deep) { // (deep: with the faces between blocks, for the cutaway)
+  for (const n in lists) lists[n].open.n = lists[n].buried.n = 0;
+  for (let i = 0; i < 6; i++) beside[i] = nextTo(c, i)?.ids;
+  c.deep = deep;
+  if (!mapBase) mapBase = { x: c.x, y: c.y, z: c.z };
+  const ids = c.ids, bx = c.x - mapBase.x + 32768, by = c.y - mapBase.y + 4096, bz = c.z - mapBase.z + 32768;
+  for (let at = 0; at < 4096; at++) {
+    const pid = ids[at];
+    if (!pid) continue;
+    const l = lookOf(pid), dy = at >> 8, y = c.y + dy;
     if (!visible(l.k, y)) continue;
-    const px = x - c.x + 0.5, py = y - c.y + 0.5, pz = z - c.z + 0.5;
-    if (l.k === "air") { for (let i = 0; i < 6; i++) lists.air.open.push(px, py, pz, SHAPE.air + i, 1, 1, 1, 0); continue; }
+    const dx = at & 15, dz = (at >> 4) & 15, place = (bx + dx) | (bz + dz) << 16, high = (by + dy) << 19;
+    if (l.k === "air") { for (let i = 0; i < 6; i++) lists.air.open.add(place, SHAPE.air + i | high, 0, 0x3fffffff); continue; }
+    const cube = l.shape === "cube", first = SHAPE[l.shape];
     const ore = l.k === "ore" ? 64 : 0;
+    let tops = -1; // (a fluid's heights: only once one of its faces shows)
     for (let i = 0; i < l.faces.length; i++) {
-      const f = l.faces[i];
       let buried = false;
-      if (l.shape === "cube") {
-        const np = cells.get(key + FACE_KEY[i]);
-        if (np !== undefined) {
+      if (cube) {
+        const out = (at & FACE_AT[i][0]) === FACE_AT[i][1], from = out ? beside[i] : ids, np = from ? from[at + (out ? FACE_WRAP[i] : FACE_STEP[i])] : 0;
+        if (np) {
           const n = lookOf(np);
-          if ((n.solid || (l.clear && np === pid)) && visible(n.k, i === 2 ? y + 1 : i === 3 ? y - 1 : y)) {
-            if (n.k === "ore") continue; // (ores are never cut, so this face can't be seen)
+          if ((l.fluid ? n.fluid === l.fluid || (n.solid && i !== 2) : n.solid) && visible(n.k, i === 2 ? y + 1 : i === 3 ? y - 1 : y)) {
+            if (!deep || n.k === "ore") continue; // (ores are never cut, so this face can't be seen)
             buried = true;
           }
         }
       }
-      const part = lists[l.clear ? "fluid" : f.opaque ? "opaque" : "cutout"];
-      (buried ? part.buried : part.open).push(px, py, pz, (SHAPE[l.shape] + i) | (buried ? 32 : 0) | ore, f.r, f.g, f.b, f.layer);
+      if (tops < 0) tops = l.fluid ? fluidTop(l.fluid, c, dx, dy, dz) : 0;
+      const f = l.faces[i], part = lists[l.clear ? "fluid" : f.opaque ? "opaque" : "cutout"];
+      (buried ? part.buried : part.open).add(place, (first + i) | (buried ? 32 : 0) | ore | f.layer << 7 | high, tops, f.tint);
     }
   }
   for (const name in lists) fillPart(c, name, lists[name]);
 }
-const chunkSphere = new THREE.Sphere(new THREE.Vector3(8, 8, 8), 14);
-function fillPart(c, name, { open, buried }) {
-  let p = c.parts[name];
-  const total = (open.length + buried.length) / 8;
-  if (!total) { if (p) p.mesh.visible = false; if (p) p.total = p.open = 0; return; }
-  if (!p || p.cap < total) {
-    if (p) { scene.remove(p.mesh); p.mesh.geometry.dispose(); }
-    const cap = Math.ceil(total * 1.25) + 32, geo = new THREE.InstancedBufferGeometry();
-    geo.setIndex([0, 2, 1, 2, 3, 1]);
-    geo.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0], 3)); // corner number
-    const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(cap * 8), 8);
-    buf.setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute("aPos", new THREE.InterleavedBufferAttribute(buf, 4, 0));
-    geo.setAttribute("aTex", new THREE.InterleavedBufferAttribute(buf, 4, 4));
-    geo.boundingSphere = chunkSphere;
-    const mesh = new THREE.Mesh(geo, blockMats[name]);
-    if (name === "air" || name === "fluid") mesh.renderOrder = 2;
-    mesh.position.set(c.x, c.y, c.z);
-    mesh.updateMatrix();
-    mesh.matrixAutoUpdate = false;
-    scene.add(mesh);
-    p = c.parts[name] = { mesh, buf, cap };
+// The table of faces: rows of 256, and every part of a chunk has rows of its own.
+let pool = new Uint32Array(0), poolRows = 0;
+const freeRows = []; // [first, how many], in order
+function takeRows(n) {
+  for (let i = 0; i < freeRows.length; i++) {
+    const f = freeRows[i];
+    if (f[1] < n) continue;
+    const at = f[0];
+    if (f[1] === n) freeRows.splice(i, 1); else { f[0] += n; f[1] -= n; }
+    return at;
   }
-  p.buf.array.set(open);
-  p.buf.array.set(buried, open.length);
-  p.buf.clearUpdateRanges();
-  p.buf.addUpdateRange(0, open.length + buried.length);
-  p.buf.needsUpdate = true;
-  p.open = open.length / 8;
+  const old = pool, rows = poolRows; // full: a table twice as big
+  poolRows = Math.min(renderer.capabilities.maxTextureSize, Math.max(1024, rows * 2));
+  if (poolRows < rows + n) return -1;
+  pool = new Uint32Array(poolRows * 1024);
+  pool.set(old);
+  if (faceTex.value) faceTex.value.dispose();
+  const t = faceTex.value = new THREE.DataTexture(pool, 256, poolRows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
+  t.internalFormat = "RGBA32UI";
+  t.needsUpdate = true;
+  giveRows(rows, poolRows - rows);
+  return takeRows(n);
+}
+function giveRows(at, n) {
+  let i = 0;
+  while (i < freeRows.length && freeRows[i][0] < at) i++;
+  const before = freeRows[i - 1], after = freeRows[i];
+  if (after && at + n === after[0]) { n += after[1]; freeRows.splice(i, 1); }
+  if (before && before[0] + before[1] === at) before[1] += n; else freeRows.splice(i, 0, [at, n]);
+}
+function fillPart(c, name, { open, buried }) {
+  const total = (open.n + buried.n) / 4, rows = Math.ceil(total / 256);
+  let p = c.parts[name];
+  if (!p) { if (!total) return; p = c.parts[name] = { row: 0, rows: 0, open: 0, total: 0 }; }
+  if (rows > p.rows || rows < p.rows >> 1) {
+    if (p.rows) giveRows(p.row, p.rows);
+    p.rows = rows;
+    if (rows) p.row = takeRows(rows);
+    if (p.row < 0) { p.row = p.rows = p.open = p.total = 0; return; } // (more than the graphics card can hold)
+  }
+  p.open = open.n / 4;
   p.total = total;
+  if (!total) return;
+  const at = p.row * 1024;
+  pool.set(open.a.subarray(0, open.n), at);
+  pool.set(buried.a.subarray(0, buried.n), at + open.n);
+  const tex = renderer.properties.get(faceTex.value).__webglTexture; // (not there yet: it goes along with the rest)
+  if (!tex || faceTex.value.version !== renderer.properties.get(faceTex.value).__version) return;
+  const gl = renderer.getContext();
+  renderer.state.activeTexture(gl.TEXTURE0);
+  renderer.state.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, p.row, 256, Math.ceil(total / 256), gl.RGBA_INTEGER, gl.UNSIGNED_INT, pool, at);
+}
+const dropParts = (c) => { for (const n in c.parts) if (c.parts[n].rows) giveRows(c.parts[n].row, c.parts[n].rows); };
+// One mesh per material: each draws its part of every chunk in sight, in one go.
+const drawn = {}; // material name -> { cut, whole }
+for (const name in blockMats) for (const kind of ["cut", "whole"]) {
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), (kind === "cut" ? blockMats : wholeMats)[name]);
+  m.geometry.setDrawRange(0, 6);
+  m.isBatchedMesh = true; // (three.js then draws the ranges below, all at once where the browser can)
+  m._multiDrawStarts = new Int32Array(256);
+  m._multiDrawCounts = new Int32Array(256);
+  m._multiDrawCount = 0;
+  m.frustumCulled = m.visible = false;
+  if (name === "air" || name === "fluid") m.renderOrder = 2;
+  scene.add(m);
+  (drawn[name] ||= {})[kind] = m;
+}
+const seen = new THREE.Frustum(), seenM = new THREE.Matrix4(), chunkSphere = new THREE.Sphere(new THREE.Vector3(), 14), near = [];
+function listParts() { // what to draw: chunks in sight, the nearest first (see-through ones last)
+  camera.updateMatrixWorld();
+  seen.setFromProjectionMatrix(seenM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  near.length = 0;
+  const p = camera.position;
+  for (const c of chunks.values()) {
+    if (c.y >= sliceY) continue;
+    chunkSphere.center.set(c.x + 8, c.y + 8, c.z + 8);
+    if (!seen.intersectsSphere(chunkSphere)) continue;
+    c.far = (c.x + 8 - p.x) ** 2 + (c.y + 8 - p.y) ** 2 + (c.z + 8 - p.z) ** 2;
+    near.push(c);
+  }
+  near.sort((a, b) => a.far - b.far);
+  for (const name in drawn) {
+    const { cut, whole } = drawn[name], back = name === "air" || name === "fluid";
+    cut._multiDrawCount = whole._multiDrawCount = 0;
+    for (let i = 0; i < near.length; i++) {
+      const c = near[back ? near.length - 1 - i : i], part = c.parts[name], n = part ? (c.reach ? part.total : part.open) : 0;
+      if (!n) continue;
+      const m = c.reach ? cut : whole, k = m._multiDrawCount++;
+      if (k === m._multiDrawStarts.length) for (const a of ["_multiDrawStarts", "_multiDrawCounts"]) { const o = m[a]; m[a] = new Int32Array(k * 2); m[a].set(o); }
+      m._multiDrawStarts[k] = part.row * 1536;
+      m._multiDrawCounts[k] = n * 6;
+    }
+    for (const m of [cut, whole]) { m.visible = m._multiDrawCount > 0; if (mapBase) m.position.copy(mapBase); }
+  }
 }
 // Does the cutaway (around a turtle, or on the way to it) reach this chunk?
-const segV = new THREE.Vector3(), midV = new THREE.Vector3();
 function cutReaches(c) {
   if (CUT.on.value < 0.5) return false;
-  const R = CUT.radius.value;
-  midV.set(c.x + 8, c.y + 8, c.z + 8);
+  const R = CUT.radius.value, near = (R + 15) ** 2, line = (R * 0.75 + 15) ** 2, p = camera.position;
+  const x = c.x + 8 - p.x, y = c.y + 8 - p.y, z = c.z + 8 - p.z; // (from the camera)
   for (let i = 0; i < CUT.n.value; i++) {
-    const t = CUT.centers.value[i];
-    if (midV.distanceTo(t) < R + 15) return true;
-    segV.subVectors(t, camera.position);
-    const a = Math.min(1, Math.max(0, ((midV.x - camera.position.x) * segV.x + (midV.y - camera.position.y) * segV.y + (midV.z - camera.position.z) * segV.z) / (segV.lengthSq() || 1)));
-    if (segV.multiplyScalar(a).add(camera.position).distanceTo(midV) < R * 0.75 + 15) return true;
+    const t = CUT.ab.value[i], a = Math.min(1, Math.max(0, (x * t.x + y * t.y + z * t.z) * t.w));
+    if ((x - t.x) ** 2 + (y - t.y) ** 2 + (z - t.z) ** 2 < near || (x - t.x * a) ** 2 + (y - t.y * a) ** 2 + (z - t.z * a) ** 2 < line) return true;
   }
   return false;
 }
-function prepareMap() { // before every draw
-  if (dirtyChunks.size) { for (const c of dirtyChunks) buildChunk(c); dirtyChunks.clear(); }
-  if (texDirty) { texArr.value.needsUpdate = true; texDirty = false; }
-  for (const c of chunks.values()) {
-    const reach = cutReaches(c);
-    for (const name in c.parts) {
-      const p = c.parts[name], n = reach ? p.total : p.open;
-      p.mesh.geometry.instanceCount = n;
-      p.mesh.visible = n > 0;
-    }
+let cutWas = "", cutNew = true; // (cutNew: something about the cutaway changed since the last draw)
+function moveCut() {
+  const p = camera.position, n = CUT.n.value;
+  let now = `${CUT.on.value} ${CUT.radius.value} ${n} ${p.x} ${p.y} ${p.z}`;
+  for (let i = 0; i < n; i++) {
+    const t = CUT.centers.value[i], v = CUT.ab.value[i], x = t.x - p.x, y = t.y - p.y, z = t.z - p.z;
+    if (v.x !== x || v.y !== y || v.z !== z) { v.set(x, y, z, 1 / (x * x + y * y + z * z || 1)); now += "!"; }
   }
+  cutNew = now !== cutWas;
+  cutWas = now.replace(/!+$/, "");
+}
+let lookWas = "";
+function prepareMap() { // before every draw
+  moveCut();
+  let built = false;
+  const wait = nextBuild - performance.now();
+  if (dirtyChunks.size && wait <= 0) {
+    const end = performance.now() + 4.5; // (the rest in the next frame)
+    for (const c of dirtyChunks) { built = true; dirtyChunks.delete(c); buildChunk(c, cutReaches(c)); if (performance.now() > end) break; }
+    if (dirtyChunks.size) invalidate(); else nextBuild = performance.now() + BUILD_MS;
+  } else if (dirtyChunks.size && !buildTimer) buildTimer = setTimeout(() => { buildTimer = null; invalidate(); }, wait);
+  if (texDirty) { texArr.value.needsUpdate = true; texDirty = false; }
+  const q = camera.quaternion, look = `${q.x} ${q.y} ${q.z} ${q.w} ${camera.aspect} ${camera.position.x} ${camera.position.y} ${camera.position.z}`;
+  if (!built && !cutNew && look === lookWas) return; // (nothing to hide or show)
+  lookWas = look;
+  if (built || cutNew) for (const c of chunks.values()) {
+    c.reach = cutReaches(c);
+    if (c.reach && !c.deep) buildChunk(c, true);
+  }
+  listParts();
 }
 function rebuildAll() { for (const c of chunks.values()) markDirty(c); legendSoon(); }
 
-let bulk = false; // loading a whole map: layers are built once at the end
 // How much of the mining area has been looked at: heights to mine, "how far out" from the chest.
 let zone = null, zoneTimer = null;
 const inZone = (x, y, z) => x >= zone.x0 && x <= zone.x1 && y >= zone.y0 && y <= zone.y1 && z >= zone.z0 && z <= zone.z1;
 function setZone(z) { // (null = nothing to show)
   zone = z;
   if (zone) {
-    zone.seen = 0;
     zone.total = (zone.x1 - zone.x0 + 1) * (zone.y1 - zone.y0 + 1) * (zone.z1 - zone.z0 + 1);
-    for (const m of byPid.values()) for (const c of m.values()) if (inZone(c[0], c[1], c[2])) zone.seen++;
   }
+  recount();
   renderZone();
+}
+// Count again: blocks seen in the zone, and ores in the mining area (setCell keeps both up to date).
+let areaCount = new Map(); // block type -> how many of them turtles will go and mine
+const inArea = (x, y, z) => areaLo && x >= areaLo.x && x < areaHi.x && y >= areaLo.y && y < areaHi.y && z >= areaLo.z && z < areaHi.z;
+function recount() {
+  areaCount = new Map();
+  if (zone) zone.seen = 0;
+  if (!zone && !areaLo) return;
+  for (const c of chunks.values()) for (let i = 0; i < 4096; i++) {
+    const pid = c.ids[i];
+    if (!pid) continue;
+    const x = c.x + (i & 15), y = c.y + (i >> 8), z = c.z + ((i >> 4) & 15);
+    if (zone && inZone(x, y, z)) zone.seen++;
+    if (inArea(x, y, z)) areaCount.set(pid, (areaCount.get(pid) || 0) + 1);
+  }
 }
 function zoneSoon() { if (!zoneTimer) zoneTimer = setTimeout(() => { zoneTimer = null; renderZone(); }, 500); }
 function renderZone() {
@@ -1005,32 +1201,44 @@ function renderZone() {
   $("areaBar").style.width = pct + "%";
 }
 function setCell(x, y, z, pid) {
-  const k = keyOf(x, y, z);
-  const old = cells.get(k);
+  const cx = x >> 4, cy = y >> 4, cz = z >> 4, i = placeOf(x, y, z);
+  const c = chunkOf(cx, cy, cz) || newChunk(cx, cy, cz, new Uint16Array(4096)), old = c.ids[i];
   if (old === pid) return;
-  if (old !== undefined) byPid.get(old)?.delete(k);
-  cells.set(k, pid);
-  if (old === undefined && zone && inZone(x, y, z)) { zone.seen++; zoneSoon(); }
-  if (!byPid.has(pid)) byPid.set(pid, new Map());
-  const c = [x, y, z, pid];
-  byPid.get(pid).set(k, c);
-  chunkSet(k, c);
+  c.ids[i] = pid;
+  c.pids.add(pid);
+  pidCount[pid] = (pidCount[pid] || 0) + 1;
+  if (old) pidCount[old]--; else mapped++;
+  if (!old && zone && inZone(x, y, z)) { zone.seen++; zoneSoon(); }
+  if (inArea(x, y, z)) {
+    if (old) areaCount.set(old, areaCount.get(old) - 1);
+    areaCount.set(pid, (areaCount.get(pid) || 0) + 1);
+  }
+  markDirty(c); // and the chunk next door, if it has a face against this block
+  for (let f = 0; f < 6; f++) if ((i & FACE_AT[f][0]) === FACE_AT[f][1]) markDirty(nextTo(c, f));
+  if (kind(pid) === "fluid" || (old && kind(old) === "fluid")) for (const dx of [-1, 1]) for (const dz of [-1, 1]) markDirty(chunkOf((x + dx) >> 4, cy, (z + dz) >> 4)); // (corners meet there)
 }
 function clearWorld() {
-  for (const c of chunks.values()) for (const p of Object.values(c.parts)) { scene.remove(p.mesh); p.mesh.geometry.dispose(); }
+  for (const c of chunks.values()) dropParts(c);
   chunks.clear();
+  mapBase = null;
+  for (const name in drawn) drawn[name].cut.visible = drawn[name].whole.visible = false;
   dirtyChunks.clear();
+  lastKey = NaN;
+  mapped = 0;
+  pidCount = [];
+  areaCount = new Map();
   invalidate();
-  cells.clear();
-  byPid.clear();
 }
 function addPalette(from, entries) {
+  const changed = [];
   entries.forEach((e, i) => {
-    const pid = from + i;
+    const pid = from + i, old = pal[pid];
     pal[pid] = e;
-    looks.delete(pid);
-    if (e && !infoCache.has(e.name)) getInfo(e.name).then(looksChanged);
+    if (!e) return;
+    wantInfo(e.name);
+    if (!old || old.name !== e.name || String(old.tags) !== String(e.tags)) changed.push(pid);
   });
+  looksChanged(changed);
 }
 
 // The whole map of one dimension in one binary download (16x16x16 sections of palette ids).
@@ -1044,18 +1252,12 @@ async function loadWorld(dim) {
     if (dim !== curDim) return;
     clearWorld();
     const dv = new DataView(buf);
-    bulk = true;
     for (let o = 0; o + 8204 <= buf.byteLength; o += 8204) {
-      const sx = dv.getInt32(o, true) * 16, sy = dv.getInt32(o + 4, true) * 16, sz = dv.getInt32(o + 8, true) * 16;
-      const s = new Uint16Array(buf, o + 12, 4096);
-      for (let i = 0; i < 4096; i++) {
-        const p = s[i];
-        if (p) setCell(sx + (i & 15), sy + (i >> 8), sz + ((i >> 4) & 15), p);
-      }
+      const c = newChunk(dv.getInt32(o, true), dv.getInt32(o + 4, true), dv.getInt32(o + 8, true), new Uint16Array(buf, o + 12, 4096).slice());
+      for (const p of c.ids) if (p) { c.pids.add(p); pidCount[p] = (pidCount[p] || 0) + 1; mapped++; }
     }
   } catch (e) { console.warn("world load failed", e); }
   finally {
-    bulk = false;
     worldLoading = false;
     for (const c of queuedCells) for (let i = 0; i < c.length; i += 4) setCell(c[i], c[i + 1], c[i + 2], c[i + 3]);
     queuedCells = [];
@@ -1076,18 +1278,16 @@ let legendTimer = null, oreKey = "";
 function legendSoon() { if (!legendTimer) legendTimer = setTimeout(() => { legendTimer = null; updateLegend(); }, 400); }
 function updateLegend() {
   const counts = { solid: 0, ore: 0, air: 0, fluid: 0 };
-  const ores = [];
-  for (const [pid, set] of byPid) {
+  const ores = []; // only the ones turtles will go and mine: inside the mining area
+  pidCount.forEach((n, pid) => {
+    if (!n) return;
     const k = kind(pid);
-    counts[k] += set.size;
-    if (k !== "ore") continue;
-    let n = 0; // only the ones turtles will go and mine: inside the mining area
-    for (const [x, y, z] of set.values()) if (areaLo && x >= areaLo.x && x < areaHi.x && y >= areaLo.y && y < areaHi.y && z >= areaLo.z && z < areaHi.z) n++;
-    if (n) ores.push([pal[pid].name, n]);
-  }
-  $("legend").textContent = `${fmt(cells.size)} blocks mapped: ${fmt(counts.solid)} solid, ${fmt(counts.air)} tunnel, ` +
+    counts[k] += n;
+    if (k === "ore" && areaCount.get(pid)) ores.push([pal[pid].name, areaCount.get(pid)]);
+  });
+  $("legend").textContent = `${fmt(mapped)} blocks mapped: ${fmt(counts.solid)} solid, ${fmt(counts.air)} tunnel, ` +
     `${fmt(counts.fluid)} fluid, ${fmt(counts.ore)} ore.`;
-  $("k-mem").textContent = fmt(cells.size);
+  $("k-mem").textContent = fmt(mapped);
   const list = $("oreList");
   ores.sort((a, b) => b[1] - a[1]);
   const key = JSON.stringify(ores);
@@ -1190,7 +1390,7 @@ function labelSprite(text, color) {
 
 // the selected turtle wears a halo, a light and a sky beam
 const halo = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 40),
-  new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthTest: false }));
+  new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthTest: false }));
 halo.rotation.x = -Math.PI / 2;
 halo.position.y = -0.48;
 halo.renderOrder = 10;
@@ -1204,9 +1404,9 @@ marker.add(halo, beam, glow);
 const chest = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.88), new THREE.MeshLambertMaterial({ color: 0xa36f37 }));
 chest.visible = false;
 scene.add(chest);
-getInfo("minecraft:chest").then((info) => {
+fetch("/api/blocks?ids=minecraft:chest").then((r) => r.json()).then(({ "minecraft:chest": info }) => {
   if (info && info.shape === "chest") { chest.geometry = chestGeo; chest.material = chestMats(info.sheet); }
-});
+}).catch(() => {});
 
 // ---------------------------------------------------------------- bots
 const bots = new Map(); // id -> { s, obj, body, line, target, yaw, ... }
@@ -1238,12 +1438,12 @@ function drawArea() {
   if (!chest || !levels || !levels.length || !(reach > 0) || dimension !== curDim) return setZone(null);
   // same reach as jobsFor() in lib/fleet.js: whole 16-block sections along the tunnels, one extra tunnel row across
   const R = Math.max(1, Math.round(reach)), n = Math.ceil(R / 16) * 16, X = axis === "x";
-  setZone({ x0: chest.x - R, x1: chest.x + R, y0: levels[0], y1: levels[levels.length - 1], z0: chest.z - R, z1: chest.z + R });
-  // (and the one layer around the tunnels, which they look at too: same as inArea() there)
+  // (with the one layer around the tunnels, which they look at too: same as inArea() there)
   const lo = new THREE.Vector3(chest.x - (X ? n : R + 1) - 1, levels[0] - 1, chest.z - (X ? R + 1 : n) - 1);
   const hi = new THREE.Vector3(chest.x + (X ? n : R + 2) + 1, levels[levels.length - 1] + 2, chest.z + (X ? R + 2 : n) + 1);
   const size = hi.clone().sub(lo), box = new THREE.BoxGeometry(size.x, size.y, size.z);
   areaLo = lo; areaHi = hi;
+  setZone({ x0: chest.x - R, x1: chest.x + R, y0: levels[0], y1: levels[levels.length - 1], z0: chest.z - R, z1: chest.z + R });
   areaBox = new THREE.LineSegments(new THREE.EdgesGeometry(box), areaMat);
   box.dispose();
   areaBox.position.copy(lo).add(hi).multiplyScalar(0.5);
@@ -1272,7 +1472,7 @@ function setBotModel(b, advanced) {
   });
 }
 function setBotTools(b, tools) {
-  const key = JSON.stringify(tools || {});
+  const key = `${tools && tools.left} ${tools && tools.right}`;
   if (key === b.toolKey) return;
   b.toolKey = key;
   for (const m of b.toolMeshes.splice(0)) b.obj.remove(m);
@@ -1300,23 +1500,48 @@ function setBotLabel(b) {
   b.label.visible = view.labels;
   b.obj.add(b.label);
 }
-function setBotRoute(b) {
-  const r = b.s.route || [];
-  if (b.line) { scene.remove(b.line); b.line.geometry.dispose(); b.line = null; }
-  if (!r.length || !b.s.pos || b.s.dim !== curDim) return;
-  const pts = [new THREE.Vector3(b.s.pos.x + 0.5, b.s.pos.y + 0.5, b.s.pos.z + 0.5)];
-  for (const [x, y, z] of r) pts.push(new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5));
-  b.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
-    new THREE.LineBasicMaterial({ color: botColor(b.s.id), transparent: true, opacity: 0.9, depthTest: false }));
-  b.line.renderOrder = 15;
-  b.line.visible = view.routes;
-  scene.add(b.line);
+const showRoute = (b) => { b.line.visible = view.routes && b.line.geometry.drawRange.count > 1; };
+function setBotRoute(b) { // (one line per turtle, that's only made again when it gets too short)
+  const r = b.s.pos && b.s.dim === curDim ? b.s.route || [] : [], full = b.s.full, step = b.s.step || 0;
+  // (a step along the same route: the line only starts further on)
+  if (b.line && r.length && full && full === b.lineOf) { if (step !== b.lineAt) { b.lineAt = step; b.line.geometry.setDrawRange(step, full.length + 1 - step); showRoute(b); } return; }
+  if (!r.length && !b.lineLong) return;
+  b.lineOf = step || !r.length ? null : full; b.lineAt = step; b.lineLong = r.length;
+  if (!b.line) {
+    if (!r.length) return;
+    b.line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: botColor(b.s.id), transparent: true, opacity: 0.9, depthTest: false }));
+    b.line.renderOrder = 15;
+    b.line.frustumCulled = false; // (its size isn't worked out for every step)
+    scene.add(b.line);
+  }
+  const g = b.line.geometry, n = r.length ? r.length + 1 : 0;
+  if (!g.attributes.position || g.attributes.position.count < n) {
+    g.dispose();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((n + 64) * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  }
+  const p = g.attributes.position;
+  if (n) [[b.s.pos.x, b.s.pos.y, b.s.pos.z], ...r].forEach(([x, y, z], i) => p.setXYZ(i, x + 0.5, y + 0.5, z + 0.5));
+  p.needsUpdate = true;
+  g.setDrawRange(0, n);
+  showRoute(b);
+}
+// Ores per hour over the last 15 minutes (one sample every 10 seconds).
+function oreRate(b) {
+  const sm = b.samples, now = Date.now(), ores = b.s.stats?.ores;
+  while (sm.length > 2 && now - sm[0][0] > 15 * 60e3) sm.shift();
+  return sm.length && now - sm[0][0] > 60e3 ? (ores - sm[0][1]) / (now - sm[0][0]) * 3600e3 : 0;
+}
+// Only what changed; `step`: how far along its route it is.
+function applyNews(n) {
+  const b = bots.get(n.id), s = b ? { ...b.s, ...n } : n;
+  if (n.route) s.full = n.route;
+  if (n.step !== undefined && s.full) s.route = n.step ? s.full.slice(n.step) : s.full;
+  applyBot(s);
 }
 function applyBot(s) {
   invalidate();
   let b = bots.get(s.id);
   if (!b) { b = { s, samples: [] }; bots.set(s.id, b); }
-  const prevRoute = b.s && JSON.stringify(b.s.route);
   if (s.misplaced && s.online && !b.off) toast(s.misplaced.gps ? `#${s.id} ${s.name} is at the chest position, but there is no chest. It kept its items. Check the chest position in Config.`
     : `#${s.id} ${s.name} is not where it thinks it is: no chest beside it. It kept its items. Set its position, then press Start.`, "err", 60e3);
   b.off = !!s.misplaced;
@@ -1328,18 +1553,14 @@ function applyBot(s) {
       b.obj.rotation.y = -(s.pos.f || 0) * Math.PI / 2;
     }
     b.obj.visible = true;
-    b.target = new THREE.Vector3(s.pos.x + 0.5, s.pos.y + 0.5, s.pos.z + 0.5);
+    (b.target ||= new THREE.Vector3()).set(s.pos.x + 0.5, s.pos.y + 0.5, s.pos.z + 0.5);
     b.yaw = -(s.pos.f || 0) * Math.PI / 2;
     setBotModel(b, (s.fuelLimit || 0) >= 100000 || s.fuel === "unlimited");
     setBotTools(b, s.tools && (s.tools.left || s.tools.right) ? s.tools : { right: "minecraft:diamond_pickaxe" });
     setBotLabel(b);
   } else if (b.obj) b.obj.visible = false;
-  if (JSON.stringify(s.route) !== prevRoute || !b.line) setBotRoute(b);
-  if (typeof s.stats?.ores === "number") {
-    const now = Date.now();
-    b.samples.push([now, s.stats.ores]);
-    while (b.samples.length > 2 && now - b.samples[0][0] > 15 * 60e3) b.samples.shift();
-  }
+  setBotRoute(b);
+  if (typeof s.stats?.ores === "number" && !(Date.now() - b.samples.at(-1)?.[0] < 10e3)) b.samples.push([Date.now(), s.stats.ores]);
   if (selId === null || !bots.has(selId)) select(s.id, false, allSel);
   if (allSel) allSoon();
   if (s.id === selId) {
@@ -1353,7 +1574,7 @@ function dropBot(id) {
   const b = bots.get(id);
   if (!b) return;
   if (b.obj) { if (marker.parent === b.obj) { b.obj.remove(marker); haveSel = false; } scene.remove(b.obj); }
-  if (b.line) { scene.remove(b.line); b.line.geometry.dispose(); }
+  if (b.line) { scene.remove(b.line); b.line.geometry.dispose(); b.line.material.dispose(); }
   if (b.label) { b.label.material.map.dispose(); b.label.material.dispose(); }
   bots.delete(id);
   logs.delete(id);
@@ -1395,13 +1616,13 @@ function select(id, focus = true, keepAll = false) {
 }
 
 let fleetTimer = null;
-function fleetSoon() { if (!fleetTimer) fleetTimer = setTimeout(() => { fleetTimer = null; renderFleet(); }, 150); }
+function fleetSoon() { if (!fleetTimer) fleetTimer = setTimeout(() => { fleetTimer = null; renderFleet(); }, 350); }
 function botState(s) {
   if (!s.online) return ["bad", /^Offline/.test(s.status) ? s.status : "Offline"];
   if (s.misplaced || s.lost) return ["bad", s.status];
   if (s.paused) return ["warn", "Paused"];
   if (s.recall) return ["warn", s.status];
-  if (s.waiting || /^Waiting|Idle|Stopped|Halted|Position|No mining/.test(s.status)) return ["warn", s.status];
+  if (s.waiting || /^(Waiting|Stopped|Position|Error|Won't dig|Need fuel|Chest full|No tunnel|Refuelling .*: )|Idle|Halted/.test(s.status)) return ["warn", s.status];
   return ["ok", s.status];
 }
 // Rows are kept and updated in place (rebuilding them on every update made hover
@@ -1419,14 +1640,7 @@ function fleetText(all) {
 }
 $("allRow").onclick = () => selectAll();
 // Another turtle goes and restarts one that's offline.
-async function rescue(id) {
-  try {
-    const q = await fetch("/api/rescue", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
-    if (q.status === 404) return toast("Restart AutoMiner first: the one that's running can't do this yet", "err");
-    const r = await q.json();
-    toast(String(r.output || r.error || "Failed"), r.ok ? "ok" : "err", 8000);
-  } catch (e) { toast("Could not reach the server: " + e, "err"); }
-}
+const rescue = async (id) => report(await post("/api/rescue", { id }), 8000);
 function renderFleet() {
   showFind();
   const list = $("fleet");
@@ -1445,6 +1659,8 @@ function renderFleet() {
   all.forEach((b, i) => {
     const s = b.s;
     let r = fleetRows.get(s.id);
+    const on = !allSel && s.id === selId;
+    if (r && r.s === s && r.on === on && list.children[i] === r.row) return; // (nothing new about this one)
     if (!r) {
       const row = document.createElement("div");
       row.className = "frow";
@@ -1475,7 +1691,8 @@ function renderFleet() {
     const pct = (fuel == null ? 100 : Math.min(100, (fuel / (s.fuelLimit || 20000)) * 100)).toFixed(1) + "%";
     const old = s.agentVer && s.agentLatest && s.agentVer < s.agentLatest;
     const info = txt + (s.dock ? ` · ${s.dock} side` : "") + (old ? ` · agent v${s.agentVer}, update available` : "");
-    r.row.classList.toggle("on", !allSel && s.id === selId);
+    r.s = s; r.on = on;
+    r.row.classList.toggle("on", on);
     if (r.dot.className !== `dot ${cls}`) r.dot.className = `dot ${cls}`;
     setText(r.name, `#${s.id}  ${s.name}`);
     setText(r.info, info);
@@ -1512,7 +1729,7 @@ function focusTurtle() {
 }
 
 // ---------------------------------------------------------------- selected turtle panel
-let lastInv = "";
+let lastInv = "", lastAll = null; // (lastAll: the inventories shown while every turtle is selected)
 const noIcon = new Set();
 let serverUp = false;
 function updateConn() {
@@ -1525,19 +1742,23 @@ function updateConn() {
   else if (!s.online) { const age = s.lastSeen ? Math.round((Date.now() - s.lastSeen) / 1000) : null; txt = age != null ? `Offline ${age < 120 ? age + "s" : Math.round(age / 60) + "m"}` : "Offline"; cls = "bad"; }
   else if (s.recall) { txt = "Returning"; cls = "warn"; }
   else if (s.paused) { txt = "Paused"; cls = "warn"; }
+  else if (s.filling) txt = "Refuelling";
+  else if (s.drying) txt = "Removing water";
   else if (!s.active) { txt = "Idle"; cls = "warn"; }
   conn.className = `chip ${cls}`;
   $("connTxt").textContent = txt;
 }
-setInterval(updateConn, 1000);
+const showRate = (l) => { const n = Math.round(l.reduce((sum, b) => sum + oreRate(b), 0)); setText($("rate"), n > 0 ? `${n} ores/hour` : ""); };
+setInterval(() => { updateConn(); if (bots.size) showRate(allSel ? [...bots.values()] : [bots.get(selId)].filter(Boolean)); }, 1000);
 
 function renderSelected() {
   updateConn();
   const b = bots.get(selId);
   const s = b && b.s;
-  $("bUpdate").hidden = $("bPosToggle").hidden = allSel;
+  $("oneActs").hidden = allSel;
+  setText($("actWho"), allSel ? "- every turtle" : s ? `- #${s.id} ${s.name}` : "");
   $("allBtns").hidden = allSel; // (the main buttons already mean every turtle)
-  $("compass").parentElement.hidden = allSel;
+  $("facing").parentElement.hidden = allSel;
   $("allLogsBox").style.visibility = allSel ? "hidden" : "";
   setText($("posLbl"), allSel ? "Online" : s && s.gps ? "Position (GPS)" : "Position");
   $("inv").classList.toggle("all", allSel);
@@ -1547,7 +1768,7 @@ function renderSelected() {
   $("actTxt").textContent = s.status || "-";
   $("jobTxt").textContent = [s.job && s.job !== "-" ? `Job ${s.job}` : "", s.returnWhy ? `heading home: ${s.returnWhy}` : "",
     s.dock ? `using the ${s.dock} side of the chest` : ""].filter(Boolean).join("  ·  ");
-  showButtons(s.active && !s.recall, s.paused, s.online);
+  showButtons(selState());
   $("posForm").hidden = !(s.online && (!s.pos || posFormOpen));
 
   const fuel = typeof s.fuel === "number" ? s.fuel : null;
@@ -1561,11 +1782,7 @@ function renderSelected() {
   for (const k of ["ores", "dug", "moves", "trips", "delivered"]) $("k-" + k).textContent = fmt(st[k]);
   $("k-jobs").textContent = fmt(s.jobsLeft);
   zoneSoon();
-  const sm = b.samples;
-  if (sm.length > 1 && sm[sm.length - 1][0] - sm[0][0] > 60e3) {
-    const [t0, o0] = sm[0], [t1, o1] = sm[sm.length - 1];
-    $("rate").textContent = `${Math.round(((o1 - o0) / (t1 - t0)) * 3600e3)} ores/hour`;
-  } else $("rate").textContent = "";
+  showRate([b]);
   $("age").textContent = s.online ? "" : s.lastSeen ? `seen ${new Date(s.lastSeen).toLocaleTimeString()}` : "never connected";
 
   const p = s.pos;
@@ -1573,8 +1790,8 @@ function renderSelected() {
     selTarget.set(p.x + 0.5, p.y + 0.5, p.z + 0.5);
     selY = p.y;
     $("pos").textContent = `${p.x}, ${p.y}, ${p.z}`;
-    $("compass").style.transform = `rotate(${(p.f || 0) * 90}deg)`;
-    $("compass").parentElement.title = DIRS[p.f] || "";
+    $("facing").style.transform = `rotate(${(p.f || 0) * 90}deg)`;
+    $("facing").parentElement.title = DIRS[p.f] || "";
     if (b.obj && marker.parent !== b.obj) b.obj.add(marker);
     if (!haveSel && b.obj) {
       haveSel = true;
@@ -1583,11 +1800,12 @@ function renderSelected() {
     }
   } else $("pos").textContent = "unknown";
   showChest(s.chest);
+  lastAll = null;
   const items = Array.from({ length: 16 }, (_, i) => (s.inv || [])[i] || null);
   renderInv(items, `${items.filter((it) => !it).length} free`);
 }
-// The start / pause / home buttons, for one turtle or all of them.
-function showButtons(running, paused, online) {
+// The start / pause / refuel / home buttons, for one turtle or all of them.
+function showButtons({ running, paused, online, filling, drying }) {
   const bp = $("bPause");
   bp.querySelector("use").setAttribute("href", paused ? "#i-play" : "#i-pause");
   bp.querySelector("span").textContent = paused ? "Resume" : "Pause";
@@ -1597,19 +1815,25 @@ function showButtons(running, paused, online) {
   bs.querySelector("span").textContent = running ? "Halt" : "Start";
   bs.className = "btn " + (running ? "" : "primary");
   bs.title = running ? "Stop right where it is" : "Start mining";
-  for (const id of ["bStart", "bPause", "bHome"]) $(id).disabled = !online;
+  setText($("bFill").querySelector("span"), filling ? "Stop refuelling" : "Refuel");
+  $("bFill").classList.toggle("primary", filling);
+  $("bFill").title = filling ? "Stop refuelling and go back to what it was doing" : "Go and get fuel (lava, or the fuel chest) until the tank is 99% full";
+  setText($("bDry").querySelector("span"), drying ? "Stop removing water" : "Remove water");
+  $("bDry").classList.toggle("primary", drying);
+  $("bDry").title = drying ? "Stop, and go back to what it was doing" : "Follow water in the mining area to its sources and fill those with throwaway blocks";
+  for (const id of ["bStart", "bPause", "bFill", "bHome", "bCall", "bDry"]) $(id).disabled = !online;
 }
 // For the buttons: with every turtle selected, "running" means any online one is.
 function selState() {
   const l = (allSel ? [...bots.values()].map((b) => b.s) : [bots.get(selId)?.s]).filter((s) => s && (s.online || !allSel));
-  return { any: l.length > 0, running: l.some((s) => s.active && !s.recall), paused: l.length > 0 && l.every((s) => s.paused), online: l.some((s) => s.online) };
+  return { any: l.length > 0, running: l.some((s) => (s.active && !s.recall) || s.filling || s.drying), filling: l.some((s) => s.filling), drying: l.some((s) => s.drying), paused: l.length > 0 && l.every((s) => s.paused), online: l.some((s) => s.online) };
 }
 function renderAll(list, main) {
   const st = selState(), on = list.filter((s) => s.online);
   $("botName").textContent = "All turtles";
   $("actTxt").textContent = "All turtles";
   $("jobTxt").textContent = fleetText([...bots.values()]);
-  showButtons(st.running, st.paused, st.online);
+  showButtons(st);
   $("posForm").hidden = true;
   $("pos").textContent = `${on.length} of ${list.length}`;
   const fuels = list.filter((s) => typeof s.fuel === "number").map((s) => [s.fuel, Math.min(100, s.fuel / (s.fuelLimit || 20000) * 100)]);
@@ -1622,17 +1846,15 @@ function renderAll(list, main) {
   for (const k of ["ores", "dug", "moves", "trips", "delivered"]) $("k-" + k).textContent = fmt(list.reduce((n, s) => n + (s.stats?.[k] || 0), 0));
   $("k-jobs").textContent = fmt(main.jobsLeft);
   zoneSoon();
-  let rate = 0;
-  for (const { samples: sm } of bots.values()) {
-    if (sm.length > 1 && sm[sm.length - 1][0] - sm[0][0] > 60e3) rate += (sm[sm.length - 1][1] - sm[0][1]) / (sm[sm.length - 1][0] - sm[0][0]) * 3600e3;
-  }
-  $("rate").textContent = rate ? `${Math.round(rate)} ores/hour` : "";
+  showRate([...bots.values()]);
   $("age").textContent = "";
   const ys = list.filter((s) => s.pos).map((s) => s.pos.y);
   if (ys.length) selY = Math.max(...ys);
   if (!haveSel) focusTurtle();
   showChest(main.chest);
   // one inventory: every item once, with the total and who has it
+  if (lastAll && list.length === lastAll.length && list.every((s, i) => s.inv === lastAll[i])) return; // (the same as last time)
+  lastAll = list.map((s) => s.inv);
   const items = new Map();
   let used = 0;
   for (const s of list) for (const it of s.inv || []) {
@@ -1651,7 +1873,7 @@ function renderAll(list, main) {
 function showChest(c) {
   if (!c) return;
   chest.position.set(c.x + 0.5, c.y + 0.5, c.z + 0.5);
-  chest.visible = !cells.has(keyOf(c.x, c.y, c.z)); // the mapped chest block is drawn already
+  chest.visible = !cellAt(c.x, c.y, c.z); // the mapped chest block is drawn already
 }
 const VALUABLE = /raw_|_raw|diamond|emerald|redstone|lapis|coal|_ore|quartz|debris|nugget|_gem/;
 const invRows = []; // slots are kept and updated in place
@@ -1717,7 +1939,9 @@ $("posForm").onsubmit = async (e) => {
 };
 
 // ---------------------------------------------------------------- log
-const clockOf = (t) => new Date(t).toLocaleTimeString([], { hour12: false });
+const LOG_MAX = 1000; // lines that are kept, per turtle and on the screen
+let newLines = [], logTimer = null; // (added to the screen a few times a second)
+const two = (n) => (n < 10 ? "0" + n : n), clockOf = (t) => { const d = new Date(t); return `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`; };
 function logRow(id, line, withId) {
   const row = document.createElement("div");
   row.className = "logline l" + line.l;
@@ -1730,41 +1954,41 @@ function logRow(id, line, withId) {
 }
 function renderLog() {
   const box = $("logPane");
-  box.innerHTML = "";
+  newLines = [];
   const all = allSel || $("allLogs").checked;
   let rows = [];
   if (all) for (const [id, l] of logs) for (const line of l) rows.push([id, line]);
   else rows = (logs.get(selId) || []).map((line) => [selId, line]);
   rows.sort((a, b) => a[1].t - b[1].t);
-  for (const [id, line] of rows.slice(-400)) box.append(logRow(id, line, all));
+  box.replaceChildren(...rows.slice(-LOG_MAX).map(([id, line]) => logRow(id, line, all)));
   box.scrollTop = box.scrollHeight;
 }
 function addLog({ id, line }) {
   if (!logs.has(id)) logs.set(id, []);
   const l = logs.get(id);
   l.push(line);
-  if (l.length > 400) l.shift();
-  const all = allSel || $("allLogs").checked;
-  if (!all && id !== selId) return;
-  const box = $("logPane");
+  if (l.length > LOG_MAX) l.shift();
+  if ((id !== selId && !allSel && !$("allLogs").checked) || $("logPane").style.display === "none") return; // (it's filled when it's opened)
+  newLines.push([id, line]);
+  if (!logTimer) logTimer = setTimeout(flushLog, 150);
+}
+function flushLog() {
+  logTimer = null;
+  const box = $("logPane"), all = allSel || $("allLogs").checked, rows = newLines.slice(-LOG_MAX);
+  newLines = [];
   const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
-  box.append(logRow(id, line, all));
-  while (box.childElementCount > 500) box.firstChild.remove();
+  box.append(...rows.map(([id, line]) => logRow(id, line, all)));
+  while (box.childElementCount > LOG_MAX) box.firstChild.remove();
   if (atBottom) box.scrollTop = box.scrollHeight;
 }
 $("allLogs").onchange = renderLog;
 
 // ---------------------------------------------------------------- commands
-async function send(body) {
-  try {
-    return await (await fetch("/api/cmd", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
-  } catch (e) { return { ok: false, output: "Could not reach the server: " + e }; }
-}
+const send = (body) => post("/api/cmd", body);
 async function command(id, cmd, args, okMsg) {
   if (id === null || id === undefined) { toast("No turtle selected", "err"); return { ok: false }; }
   const r = await send({ id, cmd, args });
-  if (r.ok) toast(okMsg || String(r.output || "Done").trim(), "ok");
-  else toast(String(r.output || "Failed").trim(), "err");
+  report(r.ok && okMsg ? { ok: true, output: okMsg } : r);
   return r;
 }
 const selCmd = () => (allSel ? "all" : selId);
@@ -1777,7 +2001,16 @@ $("bStart").onclick = () => {
   if (st.running) { if (confirm(`Halt ${selName()} on the spot? (Home & stop goes back to the chest first.)`)) command(selCmd(), "halt", {}, allSel ? "Every turtle halted" : undefined); }
   else command(selCmd(), "start", {}, allSel ? "Every turtle started" : `${selName()} started`);
 };
-$("bRefuel").onclick = () => command(selCmd(), "refuel");
+$("bFill").onclick = () => {
+  const { filling } = selState();
+  command(selCmd(), "fillup", filling ? { stop: true } : {}, !allSel ? undefined : filling ? "Every turtle stopped refuelling" : "Every online turtle refuels until it's 99% full");
+};
+$("bDry").onclick = () => {
+  const { drying } = selState();
+  if (!drying && !confirm(`${allSel ? "Have every online turtle" : `Have ${selName()}`} remove the water in the mining area?\n\nEvery source in it gets filled with cobblestone or another throwaway block, and so does every place where water comes in from outside. That includes water you placed yourself: a turtle can't tell the difference.`)) return;
+  command(selCmd(), "dry", drying ? { stop: true } : {}, !allSel ? undefined : drying ? "Every turtle stopped removing water" : "Every online turtle removes water until there's none left");
+};
+$("bCall").onclick = () => callHere();
 $("bUpdate").onclick = () => {
   const s = bots.get(selId)?.s;
   if (s && confirm(`Update the agent on ${selName()}? It downloads the latest version and reboots, then carries on.`)) command(selId, "update");
@@ -1789,19 +2022,14 @@ async function removeTurtle(id) {
   const s = bots.get(id)?.s;
   if (!s) return;
   if (!confirm(`Remove #${id} ${s.name} from the list?\nIts saved position, stats and log are deleted. If it connects again it rejoins as new (set its position then).`)) return;
-  const r = await removeReq(id);
-  toast(String(r.output || (r.ok ? "Removed" : "Failed")), r.ok ? "ok" : "err");
+  report(await removeReq(id));
 }
-async function removeReq(id) {
-  try {
-    return await (await fetch("/api/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) })).json();
-  } catch (e) { return { ok: false, output: "Could not reach the server: " + e }; }
-}
+const removeReq = (id) => post("/api/remove", { id });
 $("bClearOffline").onclick = async () => {
   const n = [...bots.values()].filter((b) => !b.s.online).length;
   if (!n || !confirm(`Remove ${n} offline turtle${n > 1 ? "s" : ""} from the list? Their saved position, stats and logs are deleted.`)) return;
   const r = await removeReq("offline");
-  toast(r.ok ? `Removed ${n} offline turtle${n > 1 ? "s" : ""}` : String(r.output || "Failed"), r.ok ? "ok" : "err");
+  report(r.ok ? { ok: true, output: `Removed ${n} offline turtle${n > 1 ? "s" : ""}` } : r);
 };
 let missing = null; // what the finder is doing, if it was started
 // Turtles without a modem whose position nobody knows.
@@ -1832,26 +2060,28 @@ function showMissing(st) {
 $("bFind").onclick = async () => {
   const stop = finding(), l = noGps();
   if (!stop && !confirm(`Send ${l.map((s) => "#" + s.id + (s.online ? "" : " (offline, goes when it connects)")).join(", ")} straight up to the open sky?\n\nThere your FTB Chunks minimap shows exactly where each one is, and it goes home by itself. Stay in the game near them: the map is saved once a minute.\n\nThey only dig through whitelisted blocks. The other turtles keep working.`)) return;
-  try {
-    const r = await (await fetch("/api/find", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ stop }) })).json();
-    toast(String(r.output || r.error || "Failed"), r.ok ? "ok" : "err", 8000);
-  } catch (e) { toast("Could not reach the server: " + e, "err"); }
+  report(await post("/api/find", { stop }), 8000);
 };
 $("bStartAll").onclick = () => command("all", "start", {}, "Every online turtle started");
 $("bHomeAll").onclick = () => { if (confirm("Send every turtle home to unload, then stop?")) command("all", "home", {}, "All turtles are heading home"); };
 
+const conRows = []; // [element, how many lines it has]
+let conLines = 0;
 function conPrint(text, cls) {
-  const out = $("conOut");
+  const out = $("conOut"), lines = String(text).split("\n").slice(-LOG_MAX);
   const span = document.createElement("span");
   if (cls) span.className = cls;
-  span.textContent = text + "\n";
+  span.textContent = lines.join("\n") + "\n";
   out.append(span);
+  conRows.push([span, lines.length]);
+  conLines += lines.length;
+  while (conLines > LOG_MAX) { const [el, n] = conRows.shift(); el.remove(); conLines -= n; }
   out.scrollTop = out.scrollHeight;
 }
 const history = [];
 let hIdx = 0;
 const ALIAS = { home: "home", stop: "home", recall: "home", "go home": "home", start: "start", mine: "start", go: "start",
-  pause: "pause", resume: "resume", unpause: "resume", continue: "resume", halt: "halt" };
+  pause: "pause", resume: "resume", unpause: "resume", continue: "resume", halt: "halt", "remove water": "dry" };
 async function runConsole(code) {
   if (!code) return;
   history.push(code);
@@ -1913,13 +2143,14 @@ const configOpen = () => $("configPane").style.display === "flex";
 import("/ui/config.js").then((m) => {
   configUi = m.initConfig({ pane: $("configPane"), toast, turtle: () => bots.get(selId)?.s, palette: () => pal });
   if (configOpen()) configUi.load();
-}).catch((e) => { console.error(e); $("configPane").innerHTML = '<div class="cnote">Restart AutoMiner to load the new settings screen.</div>'; });
+}).catch((e) => { console.error(e); $("configPane").innerHTML = '<div class="cnote">Couldn\'t load the settings screen.</div>'; });
 const loadConfigPane = () => configUi && configUi.load();
 
 // ---------------------------------------------------------------- drawer + tabs
 document.querySelectorAll(".tab").forEach((t) => {
   t.onclick = () => {
     document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === t));
+    $("turtlesPane").style.display = t.dataset.p === "turtles" ? "" : "none";
     $("logPane").style.display = t.dataset.p === "log" ? "" : "none";
     $("allLogsBox").style.display = t.dataset.p === "log" ? "" : "none"; // (it only filters the log)
     $("consolePane").style.display = t.dataset.p === "console" ? "flex" : "none";
@@ -1927,6 +2158,7 @@ document.querySelectorAll(".tab").forEach((t) => {
     $("drawer").classList.remove("collapsed");
     $("drawer").classList.toggle("tall", t.dataset.p === "config");
     $("chev").style.transform = "";
+    if (t.dataset.p === "log") renderLog(); // (and it follows new lines again)
     if (t.dataset.p === "console") $("conIn").focus();
     if (t.dataset.p === "config") loadConfigPane();
   };
@@ -1944,7 +2176,7 @@ document.querySelectorAll(".tg").forEach((el) => {
     if (k in show) { show[k] = on; rebuildAll(); }
     else view[k] = on;
     if (k === "cut") CUT.on.value = on ? 1 : 0;
-    if (k === "routes") for (const b of bots.values()) if (b.line) b.line.visible = on;
+    if (k === "routes") for (const b of bots.values()) if (b.line) showRoute(b);
     if (k === "area" && areaBox) areaBox.visible = on;
     if (k === "labels") for (const b of bots.values()) if (b.label) b.label.visible = on;
     invalidate();
@@ -1988,9 +2220,9 @@ function pickCell() {
     return false;
   };
   for (let i = 0; i < 1200; i++) {
-    const pid = cells.get(keyOf(x, y, z));
-    if (pid !== undefined && y < sliceY) {
-      const k = kind(pid);
+    const pid = cellAt(x, y, z);
+    if (pid && y < sliceY) {
+      const k = lookOf(pid).k;
       if (k !== "air" && show[k]) {
         if (!(cutOn && k !== "ore" && isCut(x + 0.5, y + 0.5, z + 0.5))) return [x, y, z, pid];
       }
@@ -2003,7 +2235,8 @@ let tipName = "";
 function showTip(hit) {
   const name = pal[hit[3]]?.name || "?";
   if (name !== tipName) { tipName = name; $("tipImg").src = texUrl(name); $("tipName").textContent = pretty(name); }
-  $("tipPos").textContent = `${name}  ·  ${hit[0]}, ${hit[1]}, ${hit[2]}`;
+  const level = pal[hit[3]]?.level;
+  $("tipPos").textContent = `${name}${level === undefined ? "" : level === 0 ? "  ·  source" : level >= 8 ? "  ·  falling" : `  ·  flowing, level ${level}`}  ·  ${hit[0]}, ${hit[1]}, ${hit[2]}`;
   $("tip").style.display = "flex";
 }
 renderer.domElement.addEventListener("pointermove", (e) => {
@@ -2046,13 +2279,8 @@ const keys = new Set(), tapped = new Set(); // (tapped: pressed since the last f
 // Ctrl + Space: the selected turtle, or all of them if they're all selected, comes to where the camera is.
 async function callHere() {
   if (selCmd() === null || selCmd() === undefined) return toast("No turtle selected", "err");
-  const p = camera.position, at = { id: selCmd(), x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z), dim: curDim };
-  try {
-    const q = await fetch("/api/come", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(at) });
-    if (q.status === 404) return toast("Restart AutoMiner first: the one that's running doesn't have this version of Ctrl + Space yet", "err");
-    const r = await q.json();
-    toast(String(r.output || r.error || "Failed"), r.ok ? "ok" : "err", 8000);
-  } catch (e) { toast("Could not reach the server: " + e, "err"); }
+  const p = camera.position;
+  report(await post("/api/come", { id: selCmd(), x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z), dim: curDim }), 8000);
 }
 addEventListener("keydown", (e) => {
   if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]")) return;
@@ -2181,23 +2409,24 @@ function turnCompass() {
   }
 }
 // Only draws when something moved or changed, and no faster than needed: 60 a second while you
-// move the camera, 30 while only the turtles move, 15 while another window is in use.
+// move the camera, 15 while only the turtles move, 5 while another window is in use.
 const tmpV = new THREE.Vector3();
-halo.material.opacity = 0.5;
 let lastFrame = performance.now(), lastInput = 0;
 const touched = () => { lastInput = performance.now(); };
 canvasEl.addEventListener("pointerdown", touched);
 canvasEl.addEventListener("wheel", touched, { passive: true });
 addEventListener("pointermove", (e) => { if (e.buttons || isLocked()) touched(); });
-const FPS = { input: 60, idle: 30, away: 15 }; // (60 at most, whatever the screen can do)
+const FPS = { input: 60, idle: 15, away: 5 }; // (60 at most, whatever the screen can do)
 let nextFrame = 0;
 // The same easing at any frame rate (share = how much of the way in 1/hz of a second).
 const ease = (share, hz, dt) => 1 - (1 - share) ** (dt * hz);
+const shown = [];
 function frame() {
   requestAnimationFrame(frame);
+  if (document.hidden) return;
   const now = performance.now();
   if (keys.size || tapped.size) lastInput = now;
-  const fps = now - lastInput < 500 ? FPS.input : document.hasFocus() ? FPS.idle : FPS.away;
+  const fps = now - lastInput < 500 || (dirtyChunks.size > 40 && now >= nextBuild) ? FPS.input : document.hasFocus() ? FPS.idle : FPS.away;
   if (now < nextFrame - 1.5) return;
   nextFrame = nextFrame < now - 1000 / fps ? now + 1000 / fps : nextFrame + 1000 / fps;
   const dt = Math.min(0.25, (now - lastFrame) / 1000);
@@ -2207,13 +2436,14 @@ function frame() {
   for (const b of bots.values()) {
     if (!b.obj || !b.target || !b.obj.visible) continue;
     let dy = b.yaw - b.obj.rotation.y;
-    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    if (dy) dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     if (b.obj.position.distanceToSquared(b.target) > 1e-5) { b.obj.position.lerp(b.target, glide); moving = true; }
     else b.obj.position.copy(b.target);
     if (Math.abs(dy) > 1e-3) { b.obj.rotation.y += dy * turn; moving = true; }
     else b.obj.rotation.y = b.yaw;
   }
-  const shown = (allSel ? [...bots.values()] : [bots.get(selId)]).filter((b) => b && b.obj && b.obj.visible);
+  shown.length = 0;
+  if (allSel) { for (const b of bots.values()) if (b.obj && b.obj.visible) shown.push(b); } else { const b = bots.get(selId); if (b && b.obj && b.obj.visible) shown.push(b); }
   const n = Math.min(shown.length, CUT_MAX);
   if (CUT.n.value !== n) { CUT.n.value = n; moving = true; }
   for (let i = 0; i < n; i++) {
@@ -2269,6 +2499,7 @@ function connect() {
   es.addEventListener("palette", (e) => { const p = JSON.parse(e.data); addPalette(p.from, p.entries); });
   es.addEventListener("cells", (e) => applyCells(JSON.parse(e.data)));
   es.addEventListener("bot", (e) => applyBot(JSON.parse(e.data)));
+  es.addEventListener("bots", (e) => { for (const n of JSON.parse(e.data)) applyNews(n); });
   es.addEventListener("log", (e) => addLog(JSON.parse(e.data)));
   es.addEventListener("missing", (e) => showMissing(JSON.parse(e.data)));
   es.addEventListener("botgone", (e) => dropBot(JSON.parse(e.data).id));

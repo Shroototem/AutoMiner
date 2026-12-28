@@ -61,8 +61,6 @@ function findVanilla(instance) {
   }
   return best;
 }
-const CACHE = path.join(HERE, "cache", path.basename(path.resolve(opt.instance))); // per modpack
-fs.mkdirSync(CACHE, { recursive: true });
 fs.mkdirSync(opt.data, { recursive: true });
 const readBuf = (p) => { try { return fs.readFileSync(p); } catch { return null; } };
 
@@ -82,8 +80,9 @@ const world = new World(path.join(opt.data, "world"));
 
 // ------------------------------------------------------------------ live push (server-sent events)
 const clients = new Set();
-function sse(res, event, data) { res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); }
-function broadcast(event, data) { for (const c of clients) sse(c, event, data); }
+const sse = (event, text) => `event: ${event}\ndata: ${text}\n\n`;
+function broadcast(event, data) { sendAll(event, JSON.stringify(data)); }
+function sendAll(event, text) { const m = sse(event, text); for (const c of clients) c.write(m); }
 
 const pendingCells = new Map(); // dim -> [x, y, z, pid, ...]
 let palFrom = null;
@@ -94,47 +93,72 @@ function flushCells() {
     broadcast("palette", { from: palFrom, entries: world.palette.slice(palFrom) });
     palFrom = null;
   }
-  for (const [d, c] of pendingCells) broadcast("cells", { d, c });
+  for (const [d, c] of pendingCells) broadcast("cells", { d, c: [...c.values()].flat() });
   pendingCells.clear();
 }
 world.onChange((kind, d, x, y, z, pid) => {
   if (!clients.size) return;
-  if (kind === "palette") { if (palFrom === null || d < palFrom) palFrom = d; }
+  if (kind !== "cell") { if (palFrom === null || d < palFrom) palFrom = d; }
   else {
     let a = pendingCells.get(d);
-    if (!a) { a = []; pendingCells.set(d, a); }
-    a.push(x, y, z, pid);
+    if (!a) { a = new Map(); pendingCells.set(d, a); }
+    a.set(`${x},${y},${z}`, [x, y, z, pid]); // (only what it became last)
   }
-  if (!cellTimer) cellTimer = setTimeout(flushCells, 40);
+  if (!cellTimer) cellTimer = setTimeout(flushCells, 80);
 });
 
-const botTimers = new Map();
+const botsNew = new Set(), botSent = new Map(); // turtles with news, and id -> what the page was told last
+let botTimer = null;
+const sameValue = (a, b) => a === b || (!!a && !!b && typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b));
+// What changed since the last time. A route is sent once, after that only how far along it is (`step`).
+function news(bot) {
+  const s = snapshot(bot), was = botSent.get(bot.id), out = { id: bot.id }, now = {}, r = bot.route;
+  let any = false;
+  delete s.route;
+  if (s.online) delete s.lastSeen; // (only shown for one that's offline)
+  s.stats = { ...s.stats };
+  for (const k in s) { now[k] = s[k]; if (!was || !sameValue(s[k], was.s[k])) { if (k !== "id") any = true; out[k] = s[k]; } }
+  if (was && was.route === r) { now.step = was.len - r.length; if (now.step !== was.step) { out.step = now.step; any = true; } } else { out.route = r; now.step = out.step = 0; any = true; }
+  botSent.set(bot.id, { s: now, route: r, len: was && was.route === r ? was.len : r.length, step: now.step });
+  return any ? out : null;
+}
+function flushBots() {
+  botTimer = null;
+  const list = [];
+  for (const b of botsNew) { const n = news(b); if (n) list.push(n); }
+  botsNew.clear();
+  if (list.length) broadcast("bots", list);
+}
 function snapshot(bot) {
   const s = bot.snapshot();
   s.jobsLeft = fleet.jobsLeft(bot);
-  s.memory = world.count(bot.dim);
   s.agentLatest = agentVersion();
   return s;
 }
 const fleet = new Fleet({
   world, config, dataDir: opt.data,
   onBot: (bot) => {
-    if (!clients.size || botTimers.has(bot.id)) return;
-    botTimers.set(bot.id, setTimeout(() => { botTimers.delete(bot.id); broadcast("bot", snapshot(bot)); }, 80));
+    if (!clients.size) return;
+    botsNew.add(bot);
+    if (!botTimer) botTimer = setTimeout(flushBots, 120);
   },
   onLog: (bot, line) => { if (clients.size) broadcast("log", { id: bot.id, line }); },
   updateAgent: (bot) => runCommand(bot, "update", {}),
   modpack: opt.instance,
   onFind: () => broadcast("missing", fleet.finder.state()),
-  onRemove: (id) => { clearTimeout(botTimers.get(id)); botTimers.delete(id); broadcast("botgone", { id }); },
+  onRemove: (id) => { for (const b of botsNew) if (b.id === id) botsNew.delete(b); botSent.delete(id); broadcast("botgone", { id }); },
 });
 setInterval(() => { try { world.flush(); } catch (e) { console.error("map save failed:", e.message); } }, 3000).unref();
 setInterval(() => { for (const c of clients) c.write(": ping\n\n"); }, 20000).unref();
-config.onChange(() => broadcast("config", { version: config.version, errors: config.errors }));
+config.onChange(() => broadcast("config", {}));
 
 // ------------------------------------------------------------------ turtle installer
 const agentSrc = () => fs.readFileSync(path.join(HERE, "turtle", "agent.lua"), "utf8");
-const agentVersion = () => Number((agentSrc().match(/local VERSION = (\d+)/) || [])[1]) || 0;
+let agentVer = 0, agentRead = -1e9; // (asked for with every status update: read again after 5 seconds)
+function agentVersion() {
+  if (performance.now() - agentRead > 5000) { agentRead = performance.now(); agentVer = Number((agentSrc().match(/local VERSION = (\d+)/) || [])[1]) || 0; }
+  return agentVer;
+}
 function installLua(base) {
   return `-- AutoMiner agent installer
 local base = ${JSON.stringify(base)}
@@ -193,28 +217,24 @@ async function runCommand(bot, cmd, args) {
       const out = await bot.refuelNow(Number(args.target));
       return { ok: !/^no fuel/.test(out), output: out };
     }
+    case "fillup": { // the Refuel button: go after fuel until it's 99% full ({ stop: true }: never mind)
+      if (!args.stop && bot.full()) return { ok: true, output: Number.isFinite(bot.fuelLimit) ? `already ${bot.fuelPct()}% full` : "this turtle has unlimited fuel" };
+      if (bot.lost) return { ok: false, output: "nobody knows where it is. Click Find missing, or set its position" };
+      bot.command("fillup", args);
+      return { ok: true, output: args.stop ? "stopped refuelling" : `refuelling until it's 99% full (now ${bot.fuelPct()}%)` };
+    }
+    case "dry": { // the Remove water button ({ stop: true }: never mind)
+      if (bot.lost) return { ok: false, output: "nobody knows where it is. Click Find missing, or set its position" };
+      bot.command("dry", args);
+      return { ok: true, output: args.stop ? "stopped removing water" : "removing water" };
+    }
     case "update": { // install the latest agent on the turtle and restart it
       const url = `http://${(bot.sock && bot.sock.req.headers.host) || `127.0.0.1:${opt.port}`}/agent.lua`; // the way this turtle reached us
       const from = bot.agentVer, to = agentVersion();
       bot.log(1, `updating the agent (v${from} -> v${to})`);
-      if (from >= 3) {
-        const [ok, out] = (await bot.exec([["update", url]]))[0] || [false, "no answer"];
-        return { ok, output: ok ? `updating v${from} -> v${to}, rebooting` : String(out) };
-      }
-      // older agents: download through remote Lua, then reboot
-      const code = `local r, e = http.get(${JSON.stringify(url)}) if not r then return "download failed: " .. tostring(e) end ` +
-        `local c = r.readAll() r.close() if not load(c, "agent", "t", {}) then return "the download doesn't compile" end ` +
-        `local h = fs.open("/agent.lua", "w") h.write(c) h.close() return "updated"`;
-      const [ok, out] = (await bot.exec([["lua", code]]))[0] || [false, "no answer"];
-      if (!ok || out !== "updated") return { ok: false, output: String(out) };
-      bot.exec([["lua", "os.reboot()"]]).catch(() => {});
-      return { ok: true, output: `updating v${from} -> v${to}, rebooting` };
+      const [ok, out] = (await bot.exec([["update", url]]))[0] || [false, "no answer"];
+      return { ok, output: ok ? `updating v${from} -> v${to}, rebooting` : String(out) };
     }
-    case "label":
-      bot.send({ t: "label", text: String(args.text || "") });
-      bot.label = String(args.text || "") || null;
-      bot.changed();
-      return { ok: true, output: "label set" };
     default:
       bot.command(cmd, args);
       return { ok: true, output: { start: "started", home: "going home, will stop there", halt: "halted", pause: "pausing",
@@ -268,16 +288,17 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
       res.write("retry: 1000\n\n");
       clients.add(res);
+      botSent.clear(); // (the next news is complete, so it fits what this page has)
+      botSent.clear(); // (a new page knows what "hello" says, not what was sent before)
       req.on("close", () => clients.delete(res));
-      sse(res, "hello", {
-        palette: world.palette, dims: world.dimensions(), defaultDim: config.globalCfg.dimension || "overworld",
+      res.write(sse("hello", JSON.stringify({
+        palette: world.palette, defaultDim: config.globalCfg.dimension || "overworld",
         bots: [...fleet.bots.values()].map(snapshot), missing: fleet.finder.state(),
         logs: Object.fromEntries([...fleet.bots.values()].map((b) => [b.id, b.logs.slice(-150)])),
-      });
+      })));
       return;
     }
     if (req.method === "GET" && p === "/api/world.bin") {
-      world.flush();
       const d = String(u.searchParams.get("d") || "overworld");
       const gz = zlib.gzipSync(world.encode(d), { level: 4 });
       res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Encoding": "gzip", "Cache-Control": "no-store" });
@@ -325,7 +346,7 @@ const server = http.createServer(async (req, res) => {
       const targets = body.id === "all" ? [...fleet.bots.values()].filter((b) => b.online) : [fleet.bots.get(Number(body.id))].filter(Boolean);
       if (!targets.length) return send(res, 200, { ok: false, output: body.id === "all" ? "no turtles online" : "no such turtle" });
       const results = await Promise.all(targets.map(async (b) => {
-        if (!b.online && (cmd === "lua" || cmd === "setpos" || cmd === "refuel" || cmd === "update")) return { id: b.id, ok: false, output: "turtle is offline" };
+        if (!b.online && (cmd === "lua" || cmd === "setpos" || cmd === "refuel" || cmd === "fillup" || cmd === "dry" || cmd === "update")) return { id: b.id, ok: false, output: "turtle is offline" };
         try { return { id: b.id, ...(await runCommand(b, cmd, body.args || {})) }; }
         catch (e) { return { id: b.id, ok: false, output: String(e.message || e) }; }
       }));
@@ -355,9 +376,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip", "Cache-Control": "no-store" });
       return res.end(catalog.body);
     }
-    if (req.method === "GET" && (p === "/api/icons" || p === "/api/groups")) {
+    if (req.method === "GET" && ["/api/icons", "/api/groups", "/api/blocks"].includes(p)) { // (blocks: how each one looks)
       const ids = String(u.searchParams.get("ids") || "").split(",").filter(validId).slice(0, 400);
-      return send(res, 200, Object.fromEntries(ids.map((id) => [id, p === "/api/icons" ? catalog.icon(id) : catalog.members(id)])));
+      const get = { "/api/icons": catalog.icon, "/api/groups": catalog.members, "/api/blocks": assets.blockInfo }[p];
+      return send(res, 200, Object.fromEntries(ids.map((id) => [id, get(id)])));
     }
     if (req.method === "GET" && /^\/ui\/[a-z]+\.(js|css)$/.test(p)) {
       const file = readBuf(path.join(HERE, p));
@@ -367,11 +389,6 @@ const server = http.createServer(async (req, res) => {
       const id = String(u.searchParams.get("id") || "");
       if (!validId(id)) return send(res, 400, { error: "bad id" });
       return send(res, 200, assets.modelData(id));
-    }
-    if (req.method === "GET" && p === "/api/block") {
-      const id = String(u.searchParams.get("id") || "");
-      if (!validId(id)) return send(res, 400, { error: "bad id" });
-      return send(res, 200, assets.blockInfo(id));
     }
     if (req.method === "GET" && p.startsWith("/texid/")) { // a texture by its id, e.g. /texid/minecraft/block/grass_block_top
       const rest = decodeURIComponent(p.slice(7));
@@ -385,12 +402,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && p.startsWith("/tex/")) {
       const block = decodeURIComponent(p.slice(5)).replace("/", ":");
       if (!validId(block)) return send(res, 400, "bad id", "text/plain");
-      const cf = path.join(CACHE, block.replace(":", "__").replace(/\//g, "_") + ".png");
-      let png = readBuf(cf);
-      if (!png) {
-        png = assets.texturePng(block);
-        if (png) fs.writeFileSync(cf, png); // misses aren't saved, so they're tried again
-      }
+      const png = assets.texturePng(block);
       if (!png) return send(res, 404, "no texture", "text/plain");
       return send(res, 200, png, "image/png", true);
     }
@@ -400,10 +412,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-ws.attach(server, "/turtle", (sock, req) => {
-  console.log(`turtle connected from ${req.socket.remoteAddress}`);
-  fleet.connect(sock);
-});
+ws.attach(server, "/turtle", (sock) => fleet.connect(sock));
 
 server.listen(opt.port, publicBase ? "0.0.0.0" : "127.0.0.1", () => {
   console.log(`AutoMiner server: http://localhost:${opt.port}`);

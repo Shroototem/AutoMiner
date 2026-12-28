@@ -2,6 +2,8 @@
 // creative menu, forms for everything else, and the raw files under "Edit as text".
 // Global settings are config/global.jsonc; one turtle's own settings are config/bots/<id>.json.
 
+import { names, parseList } from "/ui/match.js";
+
 const h = (tag, props = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -23,13 +25,13 @@ const post = async (url, body) => (await fetch(url, { method: "POST", headers: {
 
 // ---------------------------------------------------------------- what's on the screen
 const PICKERS = [
-  { id: "whitelist", icon: "pick", title: "Whitelist", kind: "block", on: "Turtles may dig this", off: "Turtles won't dig this", verb: "Allow",
+  { id: "whitelist", icon: "pick", title: "Whitelist", kind: "block", on: "Turtles may dig this", off: "Turtles won't dig this",
     desc: "The only blocks turtles may dig through. Anything you don't pick here or under Ores to hunt is never broken." },
-  { id: "resources", icon: "gem", title: "Ores to hunt", kind: "block", on: "Turtles hunt for this", off: "Turtles ignore this", verb: "Hunt", tab: "o",
+  { id: "resources", icon: "gem", title: "Ores to hunt", kind: "block", on: "Turtles hunt for this", off: "Turtles ignore this", tab: "o",
     desc: "When a turtle sees one of these, it mines it and follows the whole vein." },
-  { id: "keepItems", icon: "home", title: "Items to keep", kind: "item", on: "Always brought home", off: "Not on this list", verb: "Keep",
+  { id: "keepItems", icon: "home", title: "Items to keep", kind: "item", on: "Always brought home", off: "Not on this list",
     desc: "Extra items to bring home. Drops from hunted ores are always kept, and other junk is thrown away." },
-  { id: "fuelItems", icon: "flame", title: "Fuel", kind: "item", on: "Burned as fuel", off: "Not used as fuel", verb: "Use",
+  { id: "fuelItems", icon: "flame", title: "Fuel", kind: "item", on: "Burned as fuel", off: "Not used as fuel",
     desc: "Items turtles may burn. Only pick things that burn in a furnace." },
 ];
 const FORMS = [
@@ -138,19 +140,15 @@ export function initConfig({ pane, toast, turtle, palette }) {
     for (const id of need) groups.set(id, new Set(r[id] || []));
     // what the turtles were told in game wins over what the jars say
     for (const p of palette()) if (p) for (const t of p.tags || []) if (need.includes(t)) groups.get(t).add(p.name);
+    sizes.clear();
     return true;
   }
 
   // ---------------------------------------------------------------- matching a list
-  const names = (list) => (list || []).flatMap((e) => (typeof e === "string" ? [e] : (e && e.names) || []));
+  const NONE = new Set(), sizes = new Map(); // (sizes: how many blocks a group has, "block #c:ores" -> number)
   function rules(list) {
-    const exact = new Set(), except = new Set(), wide = [];
-    for (const e of names(list)) {
-      if (e.startsWith("!")) except.add(e.slice(1));
-      else if (e.startsWith("#")) wide.push({ src: e, test: (id) => (groups.get(e.slice(1)) || new Set()).has(id) });
-      else if (e.includes("*")) { const re = new RegExp("^" + e.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$"); wide.push({ src: e, test: (id) => re.test(id) }); }
-      else exact.add(e);
-    }
+    const { exact, except, wide } = parseList(list);
+    for (const w of wide) w.test = w.re ? (id) => w.re.test(id) : (id) => (groups.get(w.group) || NONE).has(id);
     const memo = new Map();
     // "on" = picked itself, { src } = part of a group, "except" = switched off inside a group, "" = no
     const state = (id) => {
@@ -404,10 +402,15 @@ export function initConfig({ pane, toast, turtle, palette }) {
     // ---- groups in use, and exceptions
     function renderChips() {
       const wide = R.wide, ex = [...R.except];
+      const size = (w) => { // (counted once: that's every block in the pack)
+        const k = `${kind} ${w.src}`;
+        if (cat && !sizes.has(k)) sizes.set(k, cat[kind].reduce((t, e) => t + w.test(e.id), 0));
+        return sizes.get(k) || 0;
+      };
       const chip = (src, name, title, n, drop) => h("span", { class: `cchip${v.rule === src ? " on" : ""}` },
         h("button", { class: "cname", title, onclick: () => { v.rule = v.rule === src ? "" : src; renderChips(); filter(); box.scrollTop = 0; } }, name, h("small", { text: num(n) })),
         h("button", { class: "cx", "aria-label": `Remove ${name}`, title: `Remove ${name}`, text: "×", onclick: drop }));
-      const c = wide.map((w) => chip(w.src, ruleName(w.src), w.src, cat ? cat[kind].reduce((t, e) => t + w.test(e.id), 0) : 0, () => dropRule(w.src)));
+      const c = wide.map((w) => chip(w.src, ruleName(w.src), w.src, size(w), () => dropRule(w.src)));
       if (ex.length) c.push(chip("!", "Exceptions", "Switched off by you, even though a group includes them", ex.length, () => { set(sec.id, list().filter((e) => typeof e !== "string" || e[0] !== "!")); v.rule = ""; update(); }));
       chips.replaceChildren(...(c.length ? [h("span", { class: "clabel", text: "Groups" }), ...c] : []));
     }
