@@ -39,6 +39,7 @@ const FORMS = [
     { key: "name", label: "Turtle name", type: "text", bot: true, help: "Shown in the viewer and the log." },
     { key: "chest", label: "Drop-off chest", type: "xyz", help: "Where every turtle unloads. Press F3 in game while looking at the chest." },
     { key: "fuelChest", label: "Fuel chest", type: "xyz", optional: true, help: "Optional. Turtles take fuel from here when they're low." },
+    { key: "storeJunk", label: "Store throwaway items", type: "bool", help: "Unload leftover stone and other throwaway items into the drop-off chest when going home instead of dropping them on the ground. Turtles still drop them if they run out of space while mining." },
   ] },
   { id: "area", icon: "layers", title: "Mining area", fields: [
     { key: "tunnelY", label: "Heights to mine", type: "range", help: "The lowest and highest Y. Tunnels are placed so every block in between gets looked at." },
@@ -457,6 +458,12 @@ export function initConfig({ pane, toast, turtle, palette }) {
     const put = (v) => { set(f.key, v); mark(); };
     function control() {
       const v = get(f.key);
+      if (f.type === "bool") {
+        const el = h("input", { id, type: "checkbox", class: "ctog", checked: !!v });
+        const st = h("span", { class: "cstate", text: v ? "On" : "Off" });
+        el.addEventListener("change", () => { st.textContent = el.checked ? "On" : "Off"; put(el.checked); });
+        return h("label", { class: "cswitch" }, el, h("span", { class: "ctrack" }), st);
+      }
       if (f.type === "num") {
         const el = h("input", { id, type: "number", class: "cnum", value: v ?? "", min: f.min, step: f.step || 1 });
         el.addEventListener("input", () => {

@@ -1452,12 +1452,21 @@ function drawArea() {
   scene.add(areaBox);
 }
 
+const botWireBox = new THREE.BoxGeometry(0.98, 0.98, 0.98);
+const botWireGeo = new THREE.EdgesGeometry(botWireBox);
+botWireBox.dispose();
+const botWireMatOn = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false });
+const botWireMatOff = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthTest: false });
 function makeBotObj(b) {
   const g = new THREE.Group();
   const body = new THREE.Group();
   body.add(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.69), new THREE.MeshLambertMaterial({ color: 0xc9ced6 })));
   g.add(body);
+  const wire = new THREE.LineSegments(botWireGeo, botWireMatOn);
+  wire.renderOrder = 16;
+  g.add(wire);
   b.body = body;
+  b.wire = wire;
   b.toolMeshes = [];
   scene.add(g);
   return g;
@@ -1553,6 +1562,7 @@ function applyBot(s) {
       b.obj.rotation.y = -(s.pos.f || 0) * Math.PI / 2;
     }
     b.obj.visible = true;
+    if (b.wire) b.wire.material = s.online ? botWireMatOn : botWireMatOff;
     (b.target ||= new THREE.Vector3()).set(s.pos.x + 0.5, s.pos.y + 0.5, s.pos.z + 0.5);
     b.yaw = -(s.pos.f || 0) * Math.PI / 2;
     setBotModel(b, (s.fuelLimit || 0) >= 100000 || s.fuel === "unlimited");
