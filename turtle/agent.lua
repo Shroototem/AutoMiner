@@ -11,7 +11,7 @@
 ]]
 
 local URL = "__URL__"
-local VERSION = 4
+local VERSION = 5
 local T = turtle
 if not T then error("AutoMiner agent must run on a turtle", 0) end
 
@@ -33,6 +33,7 @@ local SUCK = { [0] = T.suck, T.suck, T.suck, T.suck, T.suckUp, T.suckDown }
 local pos = nil -- { x, y, z, f }
 local ws = nil
 local online = false
+local cut = 0 -- told to stop: drop what's left of the messages up to this number
 local note = "starting"
 local inbox = {}
 local invDirty = true
@@ -242,7 +243,7 @@ local function runBatch(msg)
     end
     res[i] = r
     if stop and not r[1] then break end
-    if not online then break end
+    if not online or cut >= (tonumber(msg.n) or math.huge) then break end
   end
   return res
 end
@@ -285,7 +286,9 @@ local function receiver()
     local ev, url, data = os.pullEvent()
     if ev == "websocket_message" and url == URL then
       local ok, msg = pcall(textutils.unserializeJSON, data)
-      if ok and type(msg) == "table" then
+      if ok and type(msg) == "table" and msg.t == "stop" then
+        cut = tonumber(msg.n) or 0
+      elseif ok and type(msg) == "table" then
         inbox[#inbox + 1] = msg
         os.queueEvent("agent_msg")
       end

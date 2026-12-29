@@ -9,7 +9,7 @@
   // Your modpack's folder (the one with "mods" in it). Restart after changing it.
   "modpack": "",
 
-  // The chest every turtle unloads into, and an optional one to take fuel from (or null).
+  // The chest every turtle unloads into, and an optional one to take fuel from (or null). That may be a tank of lava too.
   "chest": null, // like { "x": 10, "y": 64, "z": -20 }
   "fuelChest": null,
 
@@ -47,7 +47,7 @@
   // "dimension": "overworld",  // the map is kept per dimension
   // "axis": "x",  // tunnels run east-west ("x") or north-south ("z")
   // "docks": ["up","north","south","east","west","down"],  // chest sides turtles unload from
-  // "fuelDocks": ["up"],  // fuel chest sides turtles refuel from
+  // "fuelDocks": ["up","north","south","east","west","down"],  // fuel chest sides turtles refuel from
   // "maxY": 320,  // never go through unknown blocks above this
   // "passable": ["minecraft:air","minecraft:cave_air","minecraft:water","minecraft:lava","minecraft:bubble_column"],  // blocks turtles move straight through
   // "useMinedFuel": true,  // burn mined fuel when low instead of walking home
@@ -62,7 +62,6 @@
   // "scanWalls": true,  // also look at every wall while travelling
   // "maxVein": 128,  // most blocks to follow per vein
   // "maxVeinDepth": 32,  // furthest to follow a vein
-  // "claimRadius": 16,  // pick a free chest side once this close
   // "waitRadius": 6,  // wait this close when the chest is busy
   // "yieldWait": 1.5,  // seconds to wait for another turtle to move
   // "unknownCost": 2.2,  // route planning: cost of an unknown block

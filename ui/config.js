@@ -38,7 +38,7 @@ const FORMS = [
   { id: "home", icon: "home", title: "Home", fields: [
     { key: "name", label: "Turtle name", type: "text", bot: true, help: "Shown in the viewer and the log." },
     { key: "chest", label: "Drop-off chest", type: "xyz", help: "Where every turtle unloads. Press F3 in game while looking at the chest." },
-    { key: "fuelChest", label: "Fuel chest", type: "xyz", optional: true, help: "Optional. Turtles take fuel from here when they're low." },
+    { key: "fuelChest", label: "Fuel chest or lava tank", type: "xyz", optional: true, help: "Optional. Turtles take fuel from here when they're low. From a tank of lava they fill up with their bucket, from any side of it that's open." },
     { key: "storeJunk", label: "Store throwaway items", type: "bool", help: "Unload leftover stone and other throwaway items into the drop-off chest when going home instead of dropping them on the ground. Turtles still drop them if they run out of space while mining." },
   ] },
   { id: "area", icon: "layers", title: "Mining area", fields: [

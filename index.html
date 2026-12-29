@@ -59,7 +59,7 @@
   #left::-webkit-scrollbar { display: none; }
   .card { flex: none; padding: 12px 14px; }
   .card.grow { flex: 1 1 auto; min-height: 64px; display: flex; flex-direction: column; }
-  .card.grow .ores { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
+  .card.grow .ores { flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
   .card h3 { margin: 0 0 9px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
     color: var(--faint); display: flex; align-items: center; justify-content: space-between; }
   .hero { display: flex; gap: 14px; align-items: center; }
@@ -76,10 +76,10 @@
     background: rgba(255, 255, 255, .06); margin-left: 6px; vertical-align: middle; }
   .compass svg { transition: transform .4s; }
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .kpi { padding: 7px 8px; border-radius: 10px; min-width: 0; background: rgba(255, 255, 255, .035); border: 1px solid var(--stroke); }
-  .kpi small { display: block; color: var(--faint); font-size: 10px; margin-bottom: 2px;
+  .kpi { padding: 7px 6px; border-radius: 10px; min-width: 0; container-type: inline-size; background: rgba(255, 255, 255, .035); border: 1px solid var(--stroke); }
+  .kpi small { display: block; color: var(--faint); font-size: min(10px, 18.5cqi); margin-bottom: 2px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kpi b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .kpi b { display: block; white-space: nowrap; font-size: min(14px, 24.5cqi); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
   .kpi.accent b { color: var(--amber); }
   .inv { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
   .inv.all { max-height: max(196px, 26vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
@@ -182,7 +182,7 @@
   #tip small { display: block; color: var(--muted); font-family: "JetBrains Mono", monospace; }
 
   /* fleet */
-  .fleet { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); max-height: 24vh; overflow-y: auto; scrollbar-width: thin; }
+  .fleet { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); max-height: 24vh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
   .frow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 11px; cursor: pointer;
     background: rgba(255, 255, 255, .035); border: 1px solid var(--stroke); transition: background .15s, border-color .15s; }
   .frow:hover { background: rgba(255, 255, 255, .07); }
@@ -350,7 +350,7 @@
       <div class="kpi" title="Items delivered to the chest"><small>Delivered</small><b id="k-delivered">-</b></div>
       <div class="kpi" title="Tunnel sections left to dig (16 blocks each)"><small>Sections</small><b id="k-jobs">-</b></div>
       <div class="kpi" title="Blocks in the shared map"><small>Map</small><b id="k-mem">-</b></div>
-      <div class="kpi accent" title="Ores mined by all turtles"><small>Swarm ores</small><b id="k-allores">-</b></div>
+      <div class="kpi accent" title="Ores mined by all turtles"><small>All ores</small><b id="k-allores">-</b></div>
     </div>
   </section>
 
@@ -414,6 +414,7 @@
       <button id="bCall" class="btn" title="Come to where the camera is and go on mining from there (Ctrl + Space)"><svg class="i"><use href="#i-target"/></svg>Call to camera</button>
       <button id="bFill" class="btn"><svg class="i"><use href="#i-flame"/></svg><span>Refuel</span></button>
       <button id="bDry" class="btn"><svg class="i"><use href="#i-drop"/></svg><span>Remove water</span></button>
+      <button id="bSurvey" class="btn"><svg class="i"><use href="#i-follow"/></svg><span>Survey mode</span></button>
     </div>
     <div class="acts" id="oneActs">
       <h4>Setup</h4>
@@ -464,6 +465,13 @@ import { parseList } from "/ui/match.js";
 const $ = (id) => document.getElementById(id);
 const DIRS = ["North", "East", "South", "West"];
 const fmt = (n) => (typeof n === "number" ? n.toLocaleString() : n ?? "-");
+// A number in the stats: from a million on it's shortened to fit (1.46M). The whole number is in the tooltip.
+const short = (n) => { if (typeof n !== "number" || n < 1e6) return fmt(n); const [d, u] = n < 1e9 ? [1e6, "M"] : [1e9, "B"]; return (n / d).toLocaleString(undefined, { minimumSignificantDigits: 3, maximumSignificantDigits: 3 }) + u; };
+function kpi(id, n) {
+  const el = $("k-" + id), box = el.parentElement, tip = (box.dataset.tip ??= box.title), full = typeof n === "number" ? `${tip}: ${fmt(n)}` : tip;
+  if (el.textContent !== short(n)) el.textContent = short(n);
+  if (box.title !== full) box.title = full;
+}
 const pretty = (name) => (name.split(":")[1] || name).replace(/_/g, " ");
 const texUrl = (name) => { const [ns, id] = name.split(":"); return `/tex/${ns}/${id}`; };
 
@@ -1370,7 +1378,7 @@ function updateLegend() {
   });
   $("legend").textContent = `${fmt(mapped)} blocks mapped: ${fmt(counts.solid)} solid, ${fmt(counts.air)} tunnel, ` +
     `${fmt(counts.fluid)} fluid, ${fmt(counts.ore)} ore.`;
-  $("k-mem").textContent = fmt(mapped);
+  kpi("mem", mapped);
   const list = $("oreList");
   ores.sort((a, b) => b[1] - a[1]);
   const key = JSON.stringify(ores);
@@ -1946,7 +1954,7 @@ function renderFleet() {
   const on = all.filter((b) => b.s.online).length;
   setText($("fleetSum"), all.length ? `${on}/${all.length} online` : "");
   $("bClearOffline").hidden = on === all.length;
-  setText($("k-allores"), fmt(all.reduce((n, b) => n + (b.s.stats?.ores || 0), 0)));
+  kpi("allores", all.reduce((n, b) => n + (b.s.stats?.ores || 0), 0));
   for (const [id, r] of fleetRows) if (!bots.has(id)) { r.row.remove(); fleetRows.delete(id); }
   const allRow = $("allRow");
   allRow.hidden = all.length < 2 && !allSel;
@@ -2041,6 +2049,7 @@ function updateConn() {
   else if (s.paused) { txt = "Paused"; cls = "warn"; }
   else if (s.filling) txt = "Refuelling";
   else if (s.drying) txt = "Removing water";
+  else if (s.surveying) txt = "Surveying";
   else if (!s.active) { txt = "Idle"; cls = "warn"; }
   conn.className = `chip ${cls}`;
   $("connTxt").textContent = txt;
@@ -2076,8 +2085,8 @@ function renderSelected() {
   $("fuelTxt").textContent = fuel == null ? String(s.fuel ?? "-") : fmt(fuel);
   $("levels").textContent = Array.isArray(s.levels) && s.levels.length ? `Y ${s.levels[0]} to ${s.levels[s.levels.length - 1]}` : "-";
   const st = s.stats || {};
-  for (const k of ["ores", "dug", "moves", "trips", "delivered"]) $("k-" + k).textContent = fmt(st[k]);
-  $("k-jobs").textContent = fmt(s.jobsLeft);
+  for (const k of ["ores", "dug", "moves", "trips", "delivered"]) kpi(k, st[k]);
+  kpi("jobs", s.jobsLeft);
   zoneSoon();
   showRate([b]);
   $("age").textContent = s.online ? "" : s.lastSeen ? `seen ${new Date(s.lastSeen).toLocaleTimeString()}` : "never connected";
@@ -2102,7 +2111,7 @@ function renderSelected() {
   renderInv(items, `${items.filter((it) => !it).length} free`);
 }
 // The start / pause / refuel / home buttons, for one turtle or all of them.
-function showButtons({ running, paused, online, filling, drying }) {
+function showButtons({ running, paused, online, filling, drying, surveying }) {
   const bp = $("bPause");
   bp.querySelector("use").setAttribute("href", paused ? "#i-play" : "#i-pause");
   bp.querySelector("span").textContent = paused ? "Resume" : "Pause";
@@ -2114,16 +2123,19 @@ function showButtons({ running, paused, online, filling, drying }) {
   bs.title = running ? "Stop right where it is" : "Start mining";
   setText($("bFill").querySelector("span"), filling ? "Stop refuelling" : "Refuel");
   $("bFill").classList.toggle("primary", filling);
-  $("bFill").title = filling ? "Stop refuelling and go back to what it was doing" : "Go and get fuel (lava, or the fuel chest) until the tank is 99% full";
+  $("bFill").title = filling ? "Stop refuelling and go back to what it was doing" : "Go and get fuel (lava, a tank of lava, or the fuel chest) until the tank is 99% full";
   setText($("bDry").querySelector("span"), drying ? "Stop removing water" : "Remove water");
   $("bDry").classList.toggle("primary", drying);
   $("bDry").title = drying ? "Stop, and go back to what it was doing" : "Follow water in the mining area to its sources and fill those with throwaway blocks";
-  for (const id of ["bStart", "bPause", "bFill", "bHome", "bCall", "bDry"]) $(id).disabled = !online;
+  setText($("bSurvey").querySelector("span"), surveying ? "Stop the survey" : "Survey mode");
+  $("bSurvey").classList.toggle("primary", surveying);
+  $("bSurvey").title = surveying ? "Stop, and go back to what it was doing" : "Look at every block in the mining area that can be seen without digging, so the map is right";
+  for (const id of ["bStart", "bPause", "bFill", "bHome", "bCall", "bDry", "bSurvey"]) $(id).disabled = !online;
 }
 // For the buttons: with every turtle selected, "running" means any online one is.
 function selState() {
   const l = (allSel ? [...bots.values()].map((b) => b.s) : [bots.get(selId)?.s]).filter((s) => s && (s.online || !allSel));
-  return { any: l.length > 0, running: l.some((s) => (s.active && !s.recall) || s.filling || s.drying), filling: l.some((s) => s.filling), drying: l.some((s) => s.drying), paused: l.length > 0 && l.every((s) => s.paused), online: l.some((s) => s.online) };
+  return { any: l.length > 0, running: l.some((s) => (s.active && !s.recall) || s.filling || s.drying || s.surveying), surveying: l.some((s) => s.surveying), filling: l.some((s) => s.filling), drying: l.some((s) => s.drying), paused: l.length > 0 && l.every((s) => s.paused), online: l.some((s) => s.online) };
 }
 function renderAll(list, main) {
   const st = selState(), on = list.filter((s) => s.online);
@@ -2140,8 +2152,8 @@ function renderAll(list, main) {
   $("fuelPct").textContent = fuels.length ? Math.round(pct) + "%" : "\u221e";
   $("fuelTxt").textContent = fuels.length ? `lowest ${fmt(Math.min(...fuels.map((f) => f[0])))}` : "unlimited";
   $("levels").textContent = Array.isArray(main.levels) && main.levels.length ? `Y ${main.levels[0]} to ${main.levels[main.levels.length - 1]}` : "-";
-  for (const k of ["ores", "dug", "moves", "trips", "delivered"]) $("k-" + k).textContent = fmt(list.reduce((n, s) => n + (s.stats?.[k] || 0), 0));
-  $("k-jobs").textContent = fmt(main.jobsLeft);
+  for (const k of ["ores", "dug", "moves", "trips", "delivered"]) kpi(k, list.reduce((n, s) => n + (s.stats?.[k] || 0), 0));
+  kpi("jobs", main.jobsLeft);
   zoneSoon();
   showRate([...bots.values()]);
   $("age").textContent = "";
@@ -2329,6 +2341,10 @@ $("bDry").onclick = () => {
   if (!drying && !confirm(`${allSel ? "Have every online turtle" : `Have ${selName()}`} remove the water in the mining area?\n\nEvery source in it gets filled with cobblestone or another throwaway block, and so does every place where water comes in from outside. That includes water you placed yourself: a turtle can't tell the difference.`)) return;
   command(selCmd(), "dry", drying ? { stop: true } : {}, !allSel ? undefined : drying ? "Every turtle stopped removing water" : "Every online turtle removes water until there's none left");
 };
+$("bSurvey").onclick = () => {
+  const { surveying } = selState();
+  command(selCmd(), "survey", surveying ? { stop: true } : {}, !allSel ? undefined : surveying ? "Every turtle stopped the survey" : "Every online turtle looks at its part of the mining area, without digging");
+};
 $("bCall").onclick = () => callHere();
 $("bUpdate").onclick = () => {
   const s = bots.get(selId)?.s;
@@ -2400,7 +2416,7 @@ function conPrint(text, cls) {
 const history = [];
 let hIdx = 0;
 const ALIAS = { home: "home", stop: "home", recall: "home", "go home": "home", start: "start", mine: "start", go: "start",
-  pause: "pause", resume: "resume", unpause: "resume", continue: "resume", halt: "halt", "remove water": "dry" };
+  pause: "pause", resume: "resume", unpause: "resume", continue: "resume", halt: "halt", "remove water": "dry", survey: "survey", "survey mode": "survey" };
 async function runConsole(code) {
   if (!code) return;
   history.push(code);

@@ -273,6 +273,11 @@ async function runCommand(bot, cmd, args) {
       bot.command("dry", args);
       return { ok: true, output: args.stop ? "stopped removing water" : "removing water" };
     }
+    case "survey": { // the Survey mode button ({ stop: true }: never mind)
+      if (bot.lost) return { ok: false, output: "nobody knows where it is. Click Find missing, or set its position" };
+      bot.command("survey", args);
+      return { ok: true, output: args.stop ? "stopped the survey" : "surveying the mining area" };
+    }
     case "update": { // install the latest agent on the turtle and restart it
       const url = `http://${(bot.sock && bot.sock.req.headers.host) || `127.0.0.1:${opt.port}`}/agent.lua`; // the way this turtle reached us
       const from = bot.agentVer, to = agentVersion();
@@ -390,7 +395,7 @@ const server = http.createServer(async (req, res) => {
       const targets = body.id === "all" ? [...fleet.bots.values()].filter((b) => b.online) : [fleet.bots.get(Number(body.id))].filter(Boolean);
       if (!targets.length) return send(res, 200, { ok: false, output: body.id === "all" ? "no turtles online" : "no such turtle" });
       const results = await Promise.all(targets.map(async (b) => {
-        if (!b.online && (cmd === "lua" || cmd === "setpos" || cmd === "refuel" || cmd === "fillup" || cmd === "dry" || cmd === "update")) return { id: b.id, ok: false, output: "turtle is offline" };
+        if (!b.online && (cmd === "lua" || cmd === "setpos" || cmd === "refuel" || cmd === "fillup" || cmd === "dry" || cmd === "survey" || cmd === "update")) return { id: b.id, ok: false, output: "turtle is offline" };
         try { return { id: b.id, ...(await runCommand(b, cmd, body.args || {})) }; }
         catch (e) { return { id: b.id, ok: false, output: String(e.message || e) }; }
       }));
