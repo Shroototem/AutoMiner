@@ -555,24 +555,32 @@ addEventListener("resize", () => {
 });
 
 // ---------------------------------------------------------------- cutaway (whole blocks, in the shader)
-const CUT_MAX = 32; // most turtles the cutaway follows at once
-const CUT = { ab: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector4()) }, // (from the camera to the turtle, and 1 / its length squared)
-  centers: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector3(1e9, 1e9, 1e9)) }, n: { value: 0 }, radius: { value: 6 }, on: { value: 1 } };
-const CUT_GLSL = `uniform vec3 uCutC[${CUT_MAX}]; uniform int uCutN; uniform float uCutR; uniform float uCutOn; uniform vec4 uCutAB[${CUT_MAX}];
+const CUT_MAX = 24; // clustered cutaway centers (keeps every visible turtle uncovered while cutting GPU loop work)
+const CUT = {
+  ab: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector4()) }, // (from the camera to the center, and 1 / length^2)
+  centers: { value: Array.from({ length: CUT_MAX }, () => new THREE.Vector3(1e9, 1e9, 1e9)) },
+  n: { value: 0 }, radius: { value: 6 }, r2: { value: 36 }, lineR2: { value: 20.25 }, on: { value: 1 },
+  min: { value: new THREE.Vector3(1e9, 1e9, 1e9) }, max: { value: new THREE.Vector3(-1e9, -1e9, -1e9) },
+};
+const CUT_GLSL = `uniform vec3 uCutC[${CUT_MAX}]; uniform int uCutN; uniform float uCutR2; uniform float uCutLineR2; uniform float uCutOn;
+  uniform vec4 uCutAB[${CUT_MAX}]; uniform vec3 uCutMin; uniform vec3 uCutMax;
   bool cutAt(vec3 c) { // is the block centred here cut away?
-    if (uCutOn < 0.5) return false;
+    if (uCutOn < 0.5 || uCutN <= 0) return false;
+    if (any(lessThan(c, uCutMin)) || any(greaterThan(c, uCutMax))) return false;
+    vec3 ap = c - cameraPosition;
     for (int i = 0; i < ${CUT_MAX}; i++) {
       if (i >= uCutN) break;
       vec3 dv = c - uCutC[i];
-      if (dot(dv, dv) < uCutR * uCutR) return true;
+      if (dot(dv, dv) < uCutR2) return true;
       // keep a clear line of sight from the camera to the turtle
-      vec3 ap = c - cameraPosition;
       float t = dot(ap, uCutAB[i].xyz) * uCutAB[i].w;
-      if (t > 0.0 && t < 1.0) { vec3 q = ap - uCutAB[i].xyz * t; if (dot(q, q) < uCutR * uCutR * 0.5625) return true; }
+      if (t > 0.0 && t < 1.0) { vec3 q = ap - uCutAB[i].xyz * t; if (dot(q, q) < uCutLineR2) return true; }
     }
     return false;
   }`;
-const cutUniforms = (sh) => Object.assign(sh.uniforms, { uCutC: CUT.centers, uCutN: CUT.n, uCutR: CUT.radius, uCutOn: CUT.on, uCutAB: CUT.ab });
+const cutUniforms = (sh) => Object.assign(sh.uniforms, {
+  uCutC: CUT.centers, uCutN: CUT.n, uCutR2: CUT.r2, uCutLineR2: CUT.lineR2, uCutOn: CUT.on, uCutAB: CUT.ab, uCutMin: CUT.min, uCutMax: CUT.max,
+});
 
 // ---------------------------------------------------------------- world data
 // In chunks of 16x16x16: one number per block (its place in `pal`, 0 = never seen).
@@ -943,9 +951,11 @@ function blockMat(mat, name, cut = true) {
       .replace("#include <beginnormal_vertex>", "vec3 objectNormal = faceNormal;")
       .replace("#include <begin_vertex>", "vec3 transformed = spot + at;")
       .replace("#include <project_vertex>", !cut ? "#include <project_vertex>" : `#include <project_vertex>
-        vec3 cell = (modelMatrix * vec4(spot, 1.0)).xyz;
-        // cut blocks disappear; a buried face only shows when the block covering it is cut
-        if (face < 16 && (((code & 64) == 0 && cutAt(cell)) || ((code & 32) != 0 && !cutAt(cell + faceNormal)))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
+        if (face < 16 && uCutOn > 0.5 && uCutN > 0) {
+          vec3 cell = spot + modelMatrix[3].xyz;
+          // cut blocks disappear; a buried face only shows when the block covering it is cut
+          if ((((code & 64) == 0) && cutAt(cell)) || (((code & 32) != 0) && !cutAt(cell + faceNormal))) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        }`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>
         uniform sampler2DArray uTex;
@@ -1122,9 +1132,10 @@ function listParts() { // what to draw: chunks in sight, the nearest first (see-
   }
 }
 // Does the cutaway (around a turtle, or on the way to it) reach this chunk?
+// Uses +17.5 block safety margin (chunk half-diagonal is 13.86) so reach classification only needs re-checking after >= 2 blocks of movement.
 function cutReaches(c) {
-  if (CUT.on.value < 0.5) return false;
-  const R = CUT.radius.value, near = (R + 15) ** 2, line = (R * 0.75 + 15) ** 2, p = camera.position;
+  if (CUT.on.value < 0.5 || CUT.n.value <= 0) return false;
+  const R = CUT.radius.value, near = (R + 17.5) ** 2, line = (R * 0.75 + 17.5) ** 2, p = camera.position;
   const x = c.x + 8 - p.x, y = c.y + 8 - p.y, z = c.z + 8 - p.z; // (from the camera)
   for (let i = 0; i < CUT.n.value; i++) {
     const t = CUT.ab.value[i], a = Math.min(1, Math.max(0, (x * t.x + y * t.y + z * t.z) * t.w));
@@ -1132,38 +1143,107 @@ function cutReaches(c) {
   }
   return false;
 }
-let cutWas = "", cutNew = true; // (cutNew: something about the cutaway changed since the last draw)
+const deepQueue = new Set(); // chunks waiting for budgeted buried-face build when entering cutaway
+const cutSnap = {
+  on: -1, r: -1, n: -1, cam: new THREE.Vector3(1e9, 1e9, 1e9),
+  centers: Array.from({ length: CUT_MAX }, () => new THREE.Vector3(1e9, 1e9, 1e9)),
+};
+let cutReachDirty = true, cutReachAt = 0;
 function moveCut() {
-  const p = camera.position, n = CUT.n.value;
-  let now = `${CUT.on.value} ${CUT.radius.value} ${n} ${p.x} ${p.y} ${p.z}`;
+  const p = camera.position, n = CUT.n.value, R = CUT.radius.value, on = CUT.on.value, now = performance.now();
+  CUT.r2.value = R * R;
+  CUT.lineR2.value = R * R * 0.5625;
+  let minX = p.x - R, minY = p.y - R, minZ = p.z - R;
+  let maxX = p.x + R, maxY = p.y + R, maxZ = p.z + R;
+  const hardChange = on !== cutSnap.on || R !== cutSnap.r || p.distanceToSquared(cutSnap.cam) > 2.25;
+  let movedFar = hardChange;
   for (let i = 0; i < n; i++) {
     const t = CUT.centers.value[i], v = CUT.ab.value[i], x = t.x - p.x, y = t.y - p.y, z = t.z - p.z;
-    if (v.x !== x || v.y !== y || v.z !== z) { v.set(x, y, z, 1 / (x * x + y * y + z * z || 1)); now += "!"; }
+    v.set(x, y, z, 1 / (x * x + y * y + z * z || 1));
+    if (t.x - R < minX) minX = t.x - R; if (t.x + R > maxX) maxX = t.x + R;
+    if (t.y - R < minY) minY = t.y - R; if (t.y + R > maxY) maxY = t.y + R;
+    if (t.z - R < minZ) minZ = t.z - R; if (t.z + R > maxZ) maxZ = t.z + R;
   }
-  cutNew = now !== cutWas;
-  cutWas = now.replace(/!+$/, "");
+  // Compare cluster centers by nearest match (immune to cluster index shifts) and rate-limit bot-driven rescans to 350ms.
+  if (!movedFar && now - cutReachAt >= 350) {
+    for (let i = 0; i < n; i++) {
+      const t = CUT.centers.value[i];
+      let matched = false;
+      for (let j = 0; j < cutSnap.n; j++) if (t.distanceToSquared(cutSnap.centers[j]) <= 4.0) { matched = true; break; }
+      if (!matched) { movedFar = true; break; }
+    }
+    if (!movedFar && n !== cutSnap.n) movedFar = true;
+  }
+  CUT.min.value.set(minX, minY, minZ);
+  CUT.max.value.set(maxX, maxY, maxZ);
+  if (movedFar) {
+    cutSnap.on = on; cutSnap.r = R; cutSnap.n = n; cutSnap.cam.copy(p);
+    for (let i = 0; i < n; i++) cutSnap.centers[i].copy(CUT.centers.value[i]);
+    cutReachDirty = true;
+    cutReachAt = now;
+  }
 }
-let lookWas = "";
+const camLast = { x: NaN, y: NaN, z: NaN, qx: NaN, qy: NaN, qz: NaN, qw: NaN, aspect: NaN };
+let trimIter = null;
 function prepareMap() { // before every draw
   moveCut();
+  const now = performance.now();
   let built = false;
-  const wait = nextBuild - performance.now();
+  const wait = nextBuild - now;
+  const end = now + 4.5; // shared per-frame build budget (never stalls a frame!)
   if (dirtyChunks.size && wait <= 0) {
-    const end = performance.now() + 4.5; // (the rest in the next frame)
-    for (const c of dirtyChunks) { built = true; dirtyChunks.delete(c); buildChunk(c, cutReaches(c)); if (performance.now() > end) break; }
+    for (const c of dirtyChunks) {
+      built = true; dirtyChunks.delete(c); deepQueue.delete(c);
+      c.reach = cutReaches(c); c.farAt = c.reach ? 0 : now;
+      buildChunk(c, c.reach);
+      if (performance.now() > end) break;
+    }
     if (dirtyChunks.size) invalidate(); else nextBuild = performance.now() + BUILD_MS;
   } else if (dirtyChunks.size && !buildTimer) buildTimer = setTimeout(() => { buildTimer = null; invalidate(); }, wait);
+  if (deepQueue.size && performance.now() < end) {
+    for (const c of deepQueue) {
+      deepQueue.delete(c);
+      if (!c.reach || c.deep) continue;
+      built = true;
+      buildChunk(c, true);
+      if (performance.now() > end) break;
+    }
+    if (deepQueue.size) invalidate();
+  }
+  // Lazily reclaim buried faces on chunks far from the cutaway so GPU face-pool usage stays lean.
+  if (!dirtyChunks.size && !deepQueue.size && now - lastInput > 1200 && chunks.size) {
+    if (!trimIter) trimIter = chunks.values();
+    for (let step = 0; step < 16; step++) {
+      const nxt = trimIter.next();
+      if (nxt.done) { trimIter = null; break; }
+      const c = nxt.value;
+      if (c.deep && !c.reach && c.farAt && now - c.farAt > 8000) {
+        buildChunk(c, false);
+        built = true;
+        break;
+      }
+    }
+  }
   if (texDirty) { texArr.value.needsUpdate = true; texDirty = false; }
-  const q = camera.quaternion, look = `${q.x} ${q.y} ${q.z} ${q.w} ${camera.aspect} ${camera.position.x} ${camera.position.y} ${camera.position.z}`;
-  if (!built && !cutNew && look === lookWas) return; // (nothing to hide or show)
-  lookWas = look;
-  if (built || cutNew) for (const c of chunks.values()) {
-    c.reach = cutReaches(c);
-    if (c.reach && !c.deep) buildChunk(c, true);
+  const q = camera.quaternion, p = camera.position;
+  const lookChanged = q.x !== camLast.qx || q.y !== camLast.qy || q.z !== camLast.qz || q.w !== camLast.qw
+    || p.x !== camLast.x || p.y !== camLast.y || p.z !== camLast.z || camera.aspect !== camLast.aspect;
+  if (!built && !cutReachDirty && !lookChanged) return; // (nothing to hide or show)
+  camLast.x = p.x; camLast.y = p.y; camLast.z = p.z;
+  camLast.qx = q.x; camLast.qy = q.y; camLast.qz = q.z; camLast.qw = q.w; camLast.aspect = camera.aspect;
+  if (built || cutReachDirty) {
+    cutReachDirty = false;
+    for (const c of chunks.values()) {
+      const reach = cutReaches(c);
+      c.reach = reach;
+      if (reach) { c.farAt = 0; if (!c.deep) deepQueue.add(c); }
+      else if (c.deep && !c.farAt) c.farAt = now;
+    }
+    if (deepQueue.size) invalidate();
   }
   listParts();
 }
-function rebuildAll() { for (const c of chunks.values()) markDirty(c); legendSoon(); }
+function rebuildAll() { deepQueue.clear(); cutReachDirty = true; for (const c of chunks.values()) markDirty(c); legendSoon(); }
 
 // How much of the mining area has been looked at: heights to mine, "how far out" from the chest.
 let zone = null, zoneTimer = null;
@@ -1215,7 +1295,7 @@ function setCell(x, y, z, pid) {
   }
   markDirty(c); // and the chunk next door, if it has a face against this block
   for (let f = 0; f < 6; f++) if ((i & FACE_AT[f][0]) === FACE_AT[f][1]) markDirty(nextTo(c, f));
-  if (kind(pid) === "fluid" || (old && kind(old) === "fluid")) for (const dx of [-1, 1]) for (const dz of [-1, 1]) markDirty(chunkOf((x + dx) >> 4, cy, (z + dz) >> 4)); // (corners meet there)
+  if (lookOf(pid).k === "fluid" || (old && lookOf(old).k === "fluid")) for (const dx of [-1, 1]) for (const dz of [-1, 1]) markDirty(chunkOf((x + dx) >> 4, cy, (z + dz) >> 4)); // (corners meet there)
 }
 function clearWorld() {
   for (const c of chunks.values()) dropParts(c);
@@ -1223,6 +1303,9 @@ function clearWorld() {
   mapBase = null;
   for (const name in drawn) drawn[name].cut.visible = drawn[name].whole.visible = false;
   dirtyChunks.clear();
+  deepQueue.clear();
+  trimIter = null;
+  cutReachDirty = true;
   lastKey = NaN;
   mapped = 0;
   pidCount = [];
@@ -1306,9 +1389,10 @@ function updateLegend() {
   }
 }
 
-// ---------------------------------------------------------------- turtle models
-// Build any block model from its elements (Minecraft 0..16 units, per-face UVs).
-// Corners per face, as seen from outside: top-left, top-right, bottom-right, bottom-left.
+// ---------------------------------------------------------------- turtle models (batched / instanced)
+// All turtles share InstancedMeshes for bodies, tools, and labels plus single merged LineSegments
+// for wireframes and routes (~450 draw calls -> ~8 draw calls for 50 turtles).
+const MAX_BOTS = 128;
 const FACE_CORNERS = {
   north: (a, b) => [[b[0], b[1], a[2]], [a[0], b[1], a[2]], [a[0], a[1], a[2]], [b[0], a[1], a[2]]],
   south: (a, b) => [[a[0], b[1], b[2]], [b[0], b[1], b[2]], [b[0], a[1], b[2]], [a[0], a[1], b[2]]],
@@ -1317,7 +1401,14 @@ const FACE_CORNERS = {
   up: (a, b) => [[a[0], b[1], a[2]], [b[0], b[1], a[2]], [b[0], b[1], b[2]], [a[0], b[1], b[2]]],
   down: (a, b) => [[a[0], a[1], b[2]], [b[0], a[1], b[2]], [b[0], a[1], a[2]], [a[0], a[1], a[2]]],
 };
-async function loadModelGroup(modelId) {
+let botsDirty = true, routesDirty = true;
+const fallbackBodyInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.75, 0.69), new THREE.MeshLambertMaterial({ color: 0xc9ced6 }), MAX_BOTS);
+fallbackBodyInst.count = 0; fallbackBodyInst.frustumCulled = false;
+fallbackBodyInst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(fallbackBodyInst);
+
+const modelParts = new Map(); // id -> null (loading) | [{ inst }]
+async function loadModelInsts(modelId) {
   const data = await (await fetch(`/api/model?id=${encodeURIComponent(modelId)}`)).json();
   const byTex = new Map();
   for (const el of data.elements || []) {
@@ -1332,64 +1423,293 @@ async function loadModelGroup(modelId) {
       g.uv.push(u1, 1 - v1, u1, 1 - v2, u2, 1 - v2, u1, 1 - v1, u2, 1 - v2, u2, 1 - v1);
     }
   }
-  const group = new THREE.Group();
+  const list = [];
   for (const [tex, g] of byTex) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(g.pos, 3));
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(g.uv, 2));
     geo.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaTest: 0.1 });
-    loadTex(tex).then((t) => { if (t) { mat.map = t; mat.needsUpdate = true; } });
-    group.add(new THREE.Mesh(geo, mat));
+    loadTex(tex).then((t) => { if (t) { mat.map = t; mat.needsUpdate = true; invalidate(); } });
+    const inst = new THREE.InstancedMesh(geo, mat, MAX_BOTS);
+    inst.count = 0; inst.frustumCulled = false;
+    inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(inst);
+    list.push(inst);
   }
-  return group;
+  return list;
 }
-const modelTemplates = new Map();
-function turtleTemplate(advanced) {
+function ensureTurtleModel(advanced) {
   const id = advanced ? "computercraft:block/turtle_advanced" : "computercraft:block/turtle_normal";
-  if (!modelTemplates.has(id)) modelTemplates.set(id, loadModelGroup(id).catch(() => null));
-  return modelTemplates.get(id);
-}
-const toolMats = new Map();
-function toolMat(name) {
-  if (!toolMats.has(name)) {
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaTest: 0.5, side: THREE.DoubleSide });
-    loader.load(texUrl(name), (t) => {
-      t.magFilter = THREE.NearestFilter;
-      t.minFilter = THREE.NearestFilter;
-      t.colorSpace = THREE.SRGBColorSpace;
-      mat.map = t;
-      mat.needsUpdate = true;
-      invalidate();
-    });
-    toolMats.set(name, mat);
+  if (!modelParts.has(id)) {
+    modelParts.set(id, null);
+    loadModelInsts(id).then((list) => {
+      modelParts.set(id, list && list.length ? list : []);
+      botsDirty = true; invalidate();
+    }).catch(() => { modelParts.set(id, []); });
   }
-  return toolMats.get(name);
+  return modelParts.get(id);
 }
+const toolMats = new Map(), toolInsts = new Map();
 const toolGeo = new THREE.PlaneGeometry(0.8, 0.8);
+function toolInst(name) {
+  let inst = toolInsts.get(name);
+  if (!inst) {
+    let mat = toolMats.get(name);
+    if (!mat) {
+      mat = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaTest: 0.5, side: THREE.DoubleSide });
+      loader.load(texUrl(name), (t) => {
+        t.magFilter = THREE.NearestFilter;
+        t.minFilter = THREE.NearestFilter;
+        t.colorSpace = THREE.SRGBColorSpace;
+        mat.map = t; mat.needsUpdate = true; invalidate();
+      });
+      toolMats.set(name, mat);
+    }
+    inst = new THREE.InstancedMesh(toolGeo, mat, MAX_BOTS * 2);
+    inst.count = 0; inst.frustumCulled = false;
+    inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(inst);
+    toolInsts.set(name, inst);
+  }
+  return inst;
+}
 function botColor(id) { return new THREE.Color().setHSL(((id * 137.5) % 360) / 360, 0.75, 0.6); }
-function labelSprite(text, color) {
-  const c = document.createElement("canvas");
-  c.width = 512; c.height = 96;
-  const g = c.getContext("2d");
-  g.font = "600 44px Inter, sans-serif";
-  const w = Math.min(500, g.measureText(text).width + 44);
-  g.fillStyle = "rgba(10,14,20,.78)";
-  g.beginPath(); g.roundRect((512 - w) / 2, 14, w, 68, 34); g.fill();
-  g.fillStyle = color;
-  g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText(text, 256, 49);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
-  sp.scale.set(2.4, 0.45, 1);
-  sp.position.y = 1.0;
-  sp.renderOrder = 20;
-  return sp;
+
+// Single shared label atlas (1 draw call for all bot labels, updated per-slot only when text/color changes)
+const LBL_COLS = 4, LBL_ROWS = 32, LBL_W = 384, LBL_H = 56;
+const lblCanvas = document.createElement("canvas");
+lblCanvas.width = LBL_COLS * LBL_W; lblCanvas.height = LBL_ROWS * LBL_H;
+const lblCtx = lblCanvas.getContext("2d");
+const lblTex = new THREE.CanvasTexture(lblCanvas);
+lblTex.minFilter = THREE.LinearFilter; lblTex.magFilter = THREE.LinearFilter;
+const freeLabelSlots = Array.from({ length: LBL_COLS * LBL_ROWS }, (_, i) => LBL_COLS * LBL_ROWS - 1 - i);
+const lblCenters = new Float32Array(MAX_BOTS * 3);
+const lblUvRects = new Float32Array(MAX_BOTS * 4);
+const lblAlphas = new Float32Array(MAX_BOTS);
+const lblGeo = new THREE.PlaneGeometry(2.4, 0.45);
+const lblCenterAttr = new THREE.InstancedBufferAttribute(lblCenters, 3).setUsage(THREE.DynamicDrawUsage);
+const lblUvAttr = new THREE.InstancedBufferAttribute(lblUvRects, 4).setUsage(THREE.DynamicDrawUsage);
+const lblAlphaAttr = new THREE.InstancedBufferAttribute(lblAlphas, 1).setUsage(THREE.DynamicDrawUsage);
+lblGeo.setAttribute("aCenter", lblCenterAttr);
+lblGeo.setAttribute("aUvRect", lblUvAttr);
+lblGeo.setAttribute("aAlpha", lblAlphaAttr);
+const lblMat = new THREE.ShaderMaterial({
+  uniforms: { uMap: { value: lblTex } },
+  vertexShader: `attribute vec3 aCenter; attribute vec4 aUvRect; attribute float aAlpha;
+    varying vec2 vUv; varying float vAlpha;
+    void main() {
+      vec4 mv = modelViewMatrix * vec4(aCenter, 1.0);
+      mv.xy += position.xy;
+      gl_Position = projectionMatrix * mv;
+      vUv = aUvRect.xy + uv * aUvRect.zw;
+      vAlpha = aAlpha;
+    }`,
+  fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vAlpha;
+    void main() {
+      vec4 c = texture2D(uMap, vUv);
+      c.a *= vAlpha;
+      if (c.a < 0.01) discard;
+      gl_FragColor = c;
+    }`,
+  transparent: true, depthTest: false, depthWrite: false,
+});
+const labelInst = new THREE.InstancedMesh(lblGeo, lblMat, MAX_BOTS);
+labelInst.count = 0; labelInst.frustumCulled = false; labelInst.renderOrder = 20;
+scene.add(labelInst);
+function paintLabelSlot(slot, text, color) {
+  const col = slot % LBL_COLS, row = (slot / LBL_COLS) | 0;
+  const ox = col * LBL_W, oy = row * LBL_H;
+  lblCtx.clearRect(ox, oy, LBL_W, LBL_H);
+  lblCtx.font = "600 28px Inter, sans-serif";
+  const w = Math.min(LBL_W - 10, lblCtx.measureText(text).width + 32);
+  lblCtx.fillStyle = "rgba(10,14,20,.78)";
+  lblCtx.beginPath(); lblCtx.roundRect(ox + (LBL_W - w) / 2, oy + 8, w, 40, 20); lblCtx.fill();
+  lblCtx.fillStyle = color;
+  lblCtx.textAlign = "center"; lblCtx.textBaseline = "middle";
+  lblCtx.fillText(text, ox + LBL_W / 2, oy + 29);
+  lblTex.needsUpdate = true;
 }
 
-// the selected turtle wears a halo, a light and a sky beam
-const halo = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 40),
+// Merged bright white wireframes (1-2 draw calls total for all bots, rotating with each bot's yaw)
+const botWireMatOn = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false });
+const botWireMatOff = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthTest: false });
+function makeWireBatch(mat) {
+  const arr = new Float32Array(MAX_BOTS * 24 * 3);
+  const geo = new THREE.BufferGeometry();
+  const attr = new THREE.BufferAttribute(arr, 3).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute("position", attr);
+  geo.setDrawRange(0, 0);
+  const lines = new THREE.LineSegments(geo, mat);
+  lines.renderOrder = 16; lines.frustumCulled = false; lines.visible = false;
+  scene.add(lines);
+  return { lines, arr, attr, geo, n: 0 };
+}
+const wireOn = makeWireBatch(botWireMatOn), wireOff = makeWireBatch(botWireMatOff);
+function emitWireBox(batch, px, py, pz, c, s) {
+  if (batch.n >= MAX_BOTS) return;
+  const h = 0.49, ux = h * c, uz = -h * s, wx = h * s, wz = h * c;
+  const x0 = px - ux - wx, z0 = pz - uz - wz;
+  const x1 = px + ux - wx, z1 = pz + uz - wz;
+  const x2 = px + ux + wx, z2 = pz + uz + wz;
+  const x3 = px - ux + wx, z3 = pz - uz + wz;
+  const yb = py - h, yt = py + h;
+  const a = batch.arr;
+  let o = batch.n++ * 72;
+  // bottom loop
+  a[o++]=x0;a[o++]=yb;a[o++]=z0; a[o++]=x1;a[o++]=yb;a[o++]=z1;
+  a[o++]=x1;a[o++]=yb;a[o++]=z1; a[o++]=x2;a[o++]=yb;a[o++]=z2;
+  a[o++]=x2;a[o++]=yb;a[o++]=z2; a[o++]=x3;a[o++]=yb;a[o++]=z3;
+  a[o++]=x3;a[o++]=yb;a[o++]=z3; a[o++]=x0;a[o++]=yb;a[o++]=z0;
+  // top loop
+  a[o++]=x0;a[o++]=yt;a[o++]=z0; a[o++]=x1;a[o++]=yt;a[o++]=z1;
+  a[o++]=x1;a[o++]=yt;a[o++]=z1; a[o++]=x2;a[o++]=yt;a[o++]=z2;
+  a[o++]=x2;a[o++]=yt;a[o++]=z2; a[o++]=x3;a[o++]=yt;a[o++]=z3;
+  a[o++]=x3;a[o++]=yt;a[o++]=z3; a[o++]=x0;a[o++]=yt;a[o++]=z0;
+  // 4 verticals
+  a[o++]=x0;a[o++]=yb;a[o++]=z0; a[o++]=x0;a[o++]=yt;a[o++]=z0;
+  a[o++]=x1;a[o++]=yb;a[o++]=z1; a[o++]=x1;a[o++]=yt;a[o++]=z1;
+  a[o++]=x2;a[o++]=yb;a[o++]=z2; a[o++]=x2;a[o++]=yt;a[o++]=z2;
+  a[o++]=x3;a[o++]=yb;a[o++]=z3; a[o++]=x3;a[o++]=yt;a[o++]=z3;
+}
+
+// Single merged LineSegments for every turtle's planned route (1 draw call total, rebuilt only on route/step changes)
+let routeCap = 2048;
+let routePos = new Float32Array(routeCap * 6), routeCol = new Float32Array(routeCap * 6);
+const routeGeo = new THREE.BufferGeometry();
+routeGeo.setAttribute("position", new THREE.BufferAttribute(routePos, 3).setUsage(THREE.DynamicDrawUsage));
+routeGeo.setAttribute("color", new THREE.BufferAttribute(routeCol, 3).setUsage(THREE.DynamicDrawUsage));
+routeGeo.setDrawRange(0, 0);
+const routeMesh = new THREE.LineSegments(routeGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthTest: false }));
+routeMesh.renderOrder = 15; routeMesh.frustumCulled = false; routeMesh.visible = false;
+scene.add(routeMesh);
+
+function writeRotYMat(arr, idx, px, py, pz, c, s) {
+  const o = idx * 16;
+  arr[o] = c;    arr[o+1] = 0;  arr[o+2] = -s; arr[o+3] = 0;
+  arr[o+4] = 0;  arr[o+5] = 1;  arr[o+6] = 0;  arr[o+7] = 0;
+  arr[o+8] = s;  arr[o+9] = 0;  arr[o+10] = c; arr[o+11] = 0;
+  arr[o+12] = px; arr[o+13] = py; arr[o+14] = pz; arr[o+15] = 1;
+}
+function syncBots() {
+  if (!botsDirty) return;
+  botsDirty = false;
+  fallbackBodyInst.count = 0;
+  for (const list of modelParts.values()) if (list) for (const inst of list) inst.count = 0;
+  for (const inst of toolInsts.values()) inst.count = 0;
+  wireOn.n = wireOff.n = 0;
+  let lblN = 0;
+  for (const b of bots.values()) {
+    if (!b.visible || !b.pos3) continue;
+    const px = b.pos3.x, py = b.pos3.y, pz = b.pos3.z, yaw = b.yawCur || 0;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    // 1. Body instance
+    const parts = ensureTurtleModel(!!b.model);
+    if (parts && parts.length) {
+      for (let i = 0; i < parts.length; i++) {
+        const inst = parts[i];
+        if (inst.count < MAX_BOTS) writeRotYMat(inst.instanceMatrix.array, inst.count++, px, py, pz, c, s);
+      }
+    } else if (fallbackBodyInst.count < MAX_BOTS) {
+      writeRotYMat(fallbackBodyInst.instanceMatrix.array, fallbackBodyInst.count++, px, py, pz, c, s);
+    }
+    // 2. Tools instances (rotated +/- 90 deg around Y on turtle's left/right sides)
+    const tools = b.tools;
+    if (tools) {
+      if (tools.right) {
+        const inst = toolInst(tools.right);
+        if (inst.count < MAX_BOTS * 2) {
+          // yaw + PI/2 => cos = -s, sin = c; local offset (0.42, 0.02, -0.02)
+          writeRotYMat(inst.instanceMatrix.array, inst.count++, px + 0.42 * c - 0.02 * s, py + 0.02, pz - 0.42 * s - 0.02 * c, -s, c);
+        }
+      }
+      if (tools.left) {
+        const inst = toolInst(tools.left);
+        if (inst.count < MAX_BOTS * 2) {
+          // yaw - PI/2 => cos = s, sin = -c; local offset (-0.42, 0.02, -0.02)
+          writeRotYMat(inst.instanceMatrix.array, inst.count++, px - 0.42 * c - 0.02 * s, py + 0.02, pz + 0.42 * s - 0.02 * c, s, -c);
+        }
+      }
+    }
+    // 3. Bright white 0.98^3 wireframe
+    emitWireBox(b.s.online ? wireOn : wireOff, px, py, pz, c, s);
+    // 4. Label atlas instance
+    if (view.labels && b.labelSlot !== undefined && lblN < MAX_BOTS) {
+      const slot = b.labelSlot, col = slot % LBL_COLS, row = (slot / LBL_COLS) | 0;
+      const o3 = lblN * 3, o4 = lblN * 4;
+      lblCenters[o3] = px; lblCenters[o3 + 1] = py + 1.0; lblCenters[o3 + 2] = pz;
+      lblUvRects[o4] = col / LBL_COLS; lblUvRects[o4 + 1] = 1 - (row + 1) / LBL_ROWS;
+      lblUvRects[o4 + 2] = 1 / LBL_COLS; lblUvRects[o4 + 3] = 1 / LBL_ROWS;
+      lblAlphas[lblN] = b.s.online ? 1.0 : 0.6;
+      lblN++;
+    }
+  }
+  fallbackBodyInst.visible = fallbackBodyInst.count > 0;
+  if (fallbackBodyInst.visible) fallbackBodyInst.instanceMatrix.needsUpdate = true;
+  for (const list of modelParts.values()) if (list) for (const inst of list) {
+    inst.visible = inst.count > 0;
+    if (inst.visible) inst.instanceMatrix.needsUpdate = true;
+  }
+  for (const inst of toolInsts.values()) {
+    inst.visible = inst.count > 0;
+    if (inst.visible) inst.instanceMatrix.needsUpdate = true;
+  }
+  for (const wb of [wireOn, wireOff]) {
+    wb.geo.setDrawRange(0, wb.n * 24);
+    wb.lines.visible = wb.n > 0;
+    if (wb.lines.visible) wb.attr.needsUpdate = true;
+  }
+  labelInst.count = lblN;
+  labelInst.visible = view.labels && lblN > 0;
+  if (labelInst.visible) {
+    lblCenterAttr.needsUpdate = true;
+    lblUvAttr.needsUpdate = true;
+    lblAlphaAttr.needsUpdate = true;
+  }
+}
+function syncRoutes() {
+  if (!routesDirty) return;
+  routesDirty = false;
+  if (!view.routes) { routeMesh.visible = false; return; }
+  let segs = 0;
+  for (const b of bots.values()) {
+    if (!b.visible || !b.s.pos) continue;
+    const r = b.s.route;
+    if (r && r.length) segs += r.length;
+  }
+  if (!segs) { routeGeo.setDrawRange(0, 0); routeMesh.visible = false; return; }
+  if (segs > routeCap) {
+    while (routeCap < segs) routeCap *= 2;
+    routePos = new Float32Array(routeCap * 6);
+    routeCol = new Float32Array(routeCap * 6);
+    routeGeo.setAttribute("position", new THREE.BufferAttribute(routePos, 3).setUsage(THREE.DynamicDrawUsage));
+    routeGeo.setAttribute("color", new THREE.BufferAttribute(routeCol, 3).setUsage(THREE.DynamicDrawUsage));
+  }
+  let o = 0;
+  for (const b of bots.values()) {
+    if (!b.visible || !b.s.pos) continue;
+    const r = b.s.route;
+    if (!r || !r.length) continue;
+    const cr = b.color.r, cg = b.color.g, cb = b.color.b;
+    let ax = b.s.pos.x + 0.5, ay = b.s.pos.y + 0.5, az = b.s.pos.z + 0.5;
+    for (let i = 0; i < r.length; i++) {
+      const c = r[i], bx = c[0] + 0.5, by = c[1] + 0.5, bz = c[2] + 0.5;
+      routePos[o] = ax; routePos[o + 1] = ay; routePos[o + 2] = az;
+      routePos[o + 3] = bx; routePos[o + 4] = by; routePos[o + 5] = bz;
+      routeCol[o] = cr; routeCol[o + 1] = cg; routeCol[o + 2] = cb;
+      routeCol[o + 3] = cr; routeCol[o + 4] = cg; routeCol[o + 5] = cb;
+      o += 6;
+      ax = bx; ay = by; az = bz;
+    }
+  }
+  routeGeo.attributes.position.needsUpdate = true;
+  routeGeo.attributes.color.needsUpdate = true;
+  routeGeo.setDrawRange(0, segs * 2);
+  routeMesh.visible = true;
+}
+
+// the selected turtle wears a halo, a soft additive glow sprite (no PointLight -> zero per-fragment block shader overhead!) and a sky beam
+const halo = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 32),
   new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthTest: false }));
 halo.rotation.x = -Math.PI / 2;
 halo.position.y = -0.48;
@@ -1397,9 +1717,19 @@ halo.renderOrder = 10;
 const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 80, 6),
   new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.25, depthWrite: false }));
 beam.position.y = 40.5;
-const glow = new THREE.PointLight(0xffd27a, 6, 9, 1.6);
+const glowSprite = (() => {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,214,128,0.55)"); gr.addColorStop(0.5, "rgba(255,196,80,0.18)"); gr.addColorStop(1, "rgba(255,196,80,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+  sp.scale.set(2.8, 2.8, 1); sp.renderOrder = 11;
+  return sp;
+})();
 const marker = new THREE.Group();
-marker.add(halo, beam, glow);
+marker.add(halo, beam, glowSprite);
+marker.visible = false;
+scene.add(marker);
 
 const chest = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.88), new THREE.MeshLambertMaterial({ color: 0xa36f37 }));
 chest.visible = false;
@@ -1452,50 +1782,6 @@ function drawArea() {
   scene.add(areaBox);
 }
 
-const botWireBox = new THREE.BoxGeometry(0.98, 0.98, 0.98);
-const botWireGeo = new THREE.EdgesGeometry(botWireBox);
-botWireBox.dispose();
-const botWireMatOn = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false });
-const botWireMatOff = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthTest: false });
-function makeBotObj(b) {
-  const g = new THREE.Group();
-  const body = new THREE.Group();
-  body.add(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.69), new THREE.MeshLambertMaterial({ color: 0xc9ced6 })));
-  g.add(body);
-  const wire = new THREE.LineSegments(botWireGeo, botWireMatOn);
-  wire.renderOrder = 16;
-  g.add(wire);
-  b.body = body;
-  b.wire = wire;
-  b.toolMeshes = [];
-  scene.add(g);
-  return g;
-}
-function setBotModel(b, advanced) {
-  if (b.model === advanced) return;
-  b.model = advanced;
-  turtleTemplate(advanced).then((tpl) => {
-    if (!tpl || !tpl.children.length || b.model !== advanced) return;
-    b.body.clear();
-    b.body.add(tpl.clone());
-  });
-}
-function setBotTools(b, tools) {
-  const key = `${tools && tools.left} ${tools && tools.right}`;
-  if (key === b.toolKey) return;
-  b.toolKey = key;
-  for (const m of b.toolMeshes.splice(0)) b.obj.remove(m);
-  for (const side of ["left", "right"]) {
-    const name = tools && tools[side];
-    if (!name) continue;
-    const m = new THREE.Mesh(toolGeo, toolMat(name));
-    const sx = side === "right" ? 1 : -1; // facing north, the turtle's right is east (+x)
-    m.rotation.y = sx * Math.PI / 2;
-    m.position.set(sx * 0.42, 0.02, -0.02);
-    b.obj.add(m);
-    b.toolMeshes.push(m);
-  }
-}
 function setBotLabel(b) {
   const s = b.s;
   const text = `#${s.id} ${s.name}`;
@@ -1503,36 +1789,9 @@ function setBotLabel(b) {
   const key = text + col;
   if (b.labelKey === key) return;
   b.labelKey = key;
-  if (b.label) { b.obj.remove(b.label); b.label.material.map.dispose(); b.label.material.dispose(); }
-  b.label = labelSprite(text, col);
-  b.label.material.opacity = s.online ? 1 : 0.6;
-  b.label.visible = view.labels;
-  b.obj.add(b.label);
-}
-const showRoute = (b) => { b.line.visible = view.routes && b.line.geometry.drawRange.count > 1; };
-function setBotRoute(b) { // (one line per turtle, that's only made again when it gets too short)
-  const r = b.s.pos && b.s.dim === curDim ? b.s.route || [] : [], full = b.s.full, step = b.s.step || 0;
-  // (a step along the same route: the line only starts further on)
-  if (b.line && r.length && full && full === b.lineOf) { if (step !== b.lineAt) { b.lineAt = step; b.line.geometry.setDrawRange(step, full.length + 1 - step); showRoute(b); } return; }
-  if (!r.length && !b.lineLong) return;
-  b.lineOf = step || !r.length ? null : full; b.lineAt = step; b.lineLong = r.length;
-  if (!b.line) {
-    if (!r.length) return;
-    b.line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: botColor(b.s.id), transparent: true, opacity: 0.9, depthTest: false }));
-    b.line.renderOrder = 15;
-    b.line.frustumCulled = false; // (its size isn't worked out for every step)
-    scene.add(b.line);
-  }
-  const g = b.line.geometry, n = r.length ? r.length + 1 : 0;
-  if (!g.attributes.position || g.attributes.position.count < n) {
-    g.dispose();
-    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((n + 64) * 3), 3).setUsage(THREE.DynamicDrawUsage));
-  }
-  const p = g.attributes.position;
-  if (n) [[b.s.pos.x, b.s.pos.y, b.s.pos.z], ...r].forEach(([x, y, z], i) => p.setXYZ(i, x + 0.5, y + 0.5, z + 0.5));
-  p.needsUpdate = true;
-  g.setDrawRange(0, n);
-  showRoute(b);
+  if (b.labelSlot === undefined && freeLabelSlots.length) b.labelSlot = freeLabelSlots.pop();
+  if (b.labelSlot !== undefined) paintLabelSlot(b.labelSlot, text, col);
+  botsDirty = true;
 }
 // Ores per hour over the last 15 minutes (one sample every 10 seconds).
 function oreRate(b) {
@@ -1545,31 +1804,52 @@ function applyNews(n) {
   const b = bots.get(n.id), s = b ? { ...b.s, ...n } : n;
   if (n.route) s.full = n.route;
   if (n.step !== undefined && s.full) s.route = n.step ? s.full.slice(n.step) : s.full;
-  applyBot(s);
+  applyBot(s, n.route !== undefined || n.step !== undefined || n.pos !== undefined || n.dim !== undefined);
 }
-function applyBot(s) {
+function applyBot(s, routeMaybeChanged = true) {
   invalidate();
   let b = bots.get(s.id);
-  if (!b) { b = { s, samples: [] }; bots.set(s.id, b); }
+  if (!b) { b = { s, samples: [], color: botColor(s.id), visible: false }; bots.set(s.id, b); }
   if (s.misplaced && s.online && !b.off) toast(s.misplaced.gps ? `#${s.id} ${s.name} is at the chest position, but there is no chest. It kept its items. Check the chest position in Config.`
     : `#${s.id} ${s.name} is not where it thinks it is: no chest beside it. It kept its items. Set its position, then press Start.`, "err", 60e3);
+  const wasOnline = b.s.online, wasVis = b.visible;
   b.off = !!s.misplaced;
   b.s = s;
   if (s.pos && s.dim === curDim) {
-    if (!b.obj) {
-      b.obj = makeBotObj(b);
-      b.obj.position.set(s.pos.x + 0.5, s.pos.y + 0.5, s.pos.z + 0.5);
-      b.obj.rotation.y = -(s.pos.f || 0) * Math.PI / 2;
+    if (!b.pos3) {
+      b.pos3 = new THREE.Vector3(s.pos.x + 0.5, s.pos.y + 0.5, s.pos.z + 0.5);
+      b.yawCur = -(s.pos.f || 0) * Math.PI / 2;
     }
-    b.obj.visible = true;
-    if (b.wire) b.wire.material = s.online ? botWireMatOn : botWireMatOff;
+    b.visible = true;
     (b.target ||= new THREE.Vector3()).set(s.pos.x + 0.5, s.pos.y + 0.5, s.pos.z + 0.5);
     b.yaw = -(s.pos.f || 0) * Math.PI / 2;
-    setBotModel(b, (s.fuelLimit || 0) >= 100000 || s.fuel === "unlimited");
-    setBotTools(b, s.tools && (s.tools.left || s.tools.right) ? s.tools : { right: "minecraft:diamond_pickaxe" });
+    // Smoothly glide along multi-step `stepMany` batches at real Minecraft turtle speed (~0.41s/block) instead of freezing 3s and jumping 8 blocks!
+    const ah = s.ahead || 0, rt = s.route;
+    if (ah > 1 && rt && rt.length >= ah) {
+      const gKey = `${s.pos.x},${s.pos.y},${s.pos.z}|${ah}|${rt[0][0]},${rt[0][1]},${rt[0][2]}|${rt[ah - 1][0]},${rt[ah - 1][1]},${rt[ah - 1][2]}`;
+      if (b.glideKey !== gKey) {
+        b.glideKey = gKey;
+        b.glideAt = performance.now();
+        b.glideStepMs = s.drying ? 430 : 410;
+        const pts = [[s.pos.x + 0.5, s.pos.y + 0.5, s.pos.z + 0.5]];
+        for (let i = 0; i < ah; i++) pts.push([rt[i][0] + 0.5, rt[i][1] + 0.5, rt[i][2] + 0.5]);
+        b.glidePts = pts;
+      }
+    } else {
+      b.glidePts = null;
+      b.glideKey = "";
+    }
+    b.model = (s.fuelLimit || 0) >= 100000 || s.fuel === "unlimited";
+    ensureTurtleModel(b.model);
+    b.tools = s.tools && (s.tools.left || s.tools.right) ? s.tools : { right: "minecraft:diamond_pickaxe" };
     setBotLabel(b);
-  } else if (b.obj) b.obj.visible = false;
-  setBotRoute(b);
+    botsDirty = true;
+  } else if (b.visible) {
+    b.visible = false;
+    b.glidePts = null; b.glideKey = "";
+    botsDirty = true;
+  }
+  if (routeMaybeChanged || wasVis !== b.visible || wasOnline !== s.online) routesDirty = true;
   if (typeof s.stats?.ores === "number" && !(Date.now() - b.samples.at(-1)?.[0] < 10e3)) b.samples.push([Date.now(), s.stats.ores]);
   if (selId === null || !bots.has(selId)) select(s.id, false, allSel);
   if (allSel) allSoon();
@@ -1583,12 +1863,12 @@ function applyBot(s) {
 function dropBot(id) {
   const b = bots.get(id);
   if (!b) return;
-  if (b.obj) { if (marker.parent === b.obj) { b.obj.remove(marker); haveSel = false; } scene.remove(b.obj); }
-  if (b.line) { scene.remove(b.line); b.line.geometry.dispose(); b.line.material.dispose(); }
-  if (b.label) { b.label.material.map.dispose(); b.label.material.dispose(); }
+  if (b.labelSlot !== undefined) { freeLabelSlots.push(b.labelSlot); b.labelSlot = undefined; }
   bots.delete(id);
   logs.delete(id);
+  botsDirty = true; routesDirty = true;
   if (selId === id) {
+    marker.visible = false; haveSel = false;
     const next = [...bots.keys()].sort((a, c) => a - c)[0];
     if (next !== undefined) select(next, false, allSel);
     else { selId = null; renderSelected(); renderLog(); }
@@ -1599,15 +1879,15 @@ function dropBot(id) {
 function selectAll() {
   allSel = true;
   try { localStorage.setItem("autominer.all", "1"); } catch {}
-  marker.removeFromParent();
-  lastInv = "";
+  marker.visible = false;
+  lastInv = null;
   focusTurtle();
   renderSelected();
   renderFleet();
   renderLog();
 }
 let allTimer = null;
-function allSoon() { if (!allTimer) allTimer = setTimeout(() => { allTimer = null; if (allSel) renderSelected(); }, 200); }
+function allSoon() { if (!allTimer) allTimer = setTimeout(() => { allTimer = null; if (allSel) renderSelected(); }, 400); }
 function select(id, focus = true, keepAll = false) {
   invalidate();
   selId = id;
@@ -1615,9 +1895,16 @@ function select(id, focus = true, keepAll = false) {
   try { localStorage.setItem("autominer.all", allSel ? "1" : "0"); } catch {}
   try { localStorage.setItem("autominer.sel", String(id)); } catch {}
   const b = bots.get(id);
-  lastInv = "";
+  lastInv = null;
   if (b && b.s.dim && curDim && b.s.dim !== curDim) loadWorld(b.s.dim);
-  if (b && b.obj && !allSel) { b.obj.add(marker); haveSel = true; if (focus) { selTarget.copy(b.target || b.obj.position); focusTurtle(); } }
+  if (b && b.visible && !allSel) {
+    marker.visible = true;
+    marker.position.copy(b.pos3);
+    haveSel = true;
+    if (focus) { selTarget.copy(b.target || b.pos3); focusTurtle(); }
+  } else {
+    marker.visible = false;
+  }
   renderSelected();
   renderFleet();
   renderLog();
@@ -1626,7 +1913,7 @@ function select(id, focus = true, keepAll = false) {
 }
 
 let fleetTimer = null;
-function fleetSoon() { if (!fleetTimer) fleetTimer = setTimeout(() => { fleetTimer = null; renderFleet(); }, 350); }
+function fleetSoon() { if (!fleetTimer) fleetTimer = setTimeout(() => { fleetTimer = null; renderFleet(); }, 500); }
 function botState(s) {
   if (!s.online) return ["bad", /^Offline/.test(s.status) ? s.status : "Offline"];
   if (s.misplaced || s.lost) return ["bad", s.status];
@@ -1718,12 +2005,12 @@ function renderFleet() {
 function focusTurtle() {
   setPivot(false);
   if (allSel) { // back up far enough to see every turtle
-    const box = new THREE.Box3();
-    for (const b of bots.values()) if (b.obj && b.obj.visible) box.expandByPoint(b.target || b.obj.position);
-    if (box.isEmpty()) return;
-    const mid = new THREE.Vector3(), d = new THREE.Vector3().subVectors(camera.position, controls.target);
-    for (const b of bots.values()) if (b.obj && b.obj.visible) mid.add(b.target || b.obj.position);
-    mid.divideScalar([...bots.values()].filter((b) => b.obj && b.obj.visible).length);
+    const box = new THREE.Box3(), mid = new THREE.Vector3();
+    let vis = 0;
+    for (const b of bots.values()) if (b.visible && b.pos3) { const pt = b.target || b.pos3; box.expandByPoint(pt); mid.add(pt); vis++; }
+    if (!vis) return;
+    mid.divideScalar(vis);
+    const d = new THREE.Vector3().subVectors(camera.position, controls.target);
     if (d.lengthSq() < 1e-4) d.set(16, 12, 16);
     d.setLength(Math.min(400, Math.max(28, (Math.max(mid.distanceTo(box.min), mid.distanceTo(box.max)) + 6) * 1.6)));
     haveSel = true;
@@ -1739,7 +2026,7 @@ function focusTurtle() {
 }
 
 // ---------------------------------------------------------------- selected turtle panel
-let lastInv = "", lastAll = null; // (lastAll: the inventories shown while every turtle is selected)
+let lastInv = null, lastAll = null; // (lastAll: the inventories shown while every turtle is selected)
 const noIcon = new Set();
 let serverUp = false;
 function updateConn() {
@@ -1802,8 +2089,8 @@ function renderSelected() {
     $("pos").textContent = `${p.x}, ${p.y}, ${p.z}`;
     $("facing").style.transform = `rotate(${(p.f || 0) * 90}deg)`;
     $("facing").parentElement.title = DIRS[p.f] || "";
-    if (b.obj && marker.parent !== b.obj) b.obj.add(marker);
-    if (!haveSel && b.obj) {
+    if (b.visible && b.pos3) { marker.visible = true; marker.position.copy(b.pos3); }
+    if (!haveSel && b.visible) {
       haveSel = true;
       controls.target.copy(selTarget);
       camera.position.copy(selTarget).add(new THREE.Vector3(16, 12, 16));
@@ -1889,9 +2176,16 @@ const VALUABLE = /raw_|_raw|diamond|emerald|redstone|lapis|coal|_ore|quartz|debr
 const invRows = []; // slots are kept and updated in place
 function renderInv(items, free) {
   setText($("invFree"), free);
-  const key = JSON.stringify(items.map((it) => it && [it.name, it.count, it.title]));
-  if (key === lastInv) return;
-  lastInv = key;
+  if (lastInv && lastInv.length === items.length) {
+    let same = true;
+    for (let i = 0; i < items.length; i++) {
+      const a = items[i], b = lastInv[i];
+      if (a === b) continue;
+      if (!a || !b || a.name !== b.name || a.count !== b.count || a.title !== b.title) { same = false; break; }
+    }
+    if (same) return;
+  }
+  lastInv = items.map((it) => it && { name: it.name, count: it.count, title: it.title });
   while (invRows.length > items.length) invRows.pop().el.remove();
   items.forEach((it, i) => {
     let r = invRows[i];
@@ -1955,11 +2249,13 @@ const two = (n) => (n < 10 ? "0" + n : n), clockOf = (t) => { const d = new Date
 function logRow(id, line, withId) {
   const row = document.createElement("div");
   row.className = "logline l" + line.l;
-  row.innerHTML = '<span class="t"></span><span class="m"></span>';
-  row.querySelector(".t").textContent = clockOf(line.t) + (withId ? `  #${id}` : "");
-  const msg = row.querySelector(".m");
+  const ts = document.createElement("span");
+  ts.className = "t";
+  ts.textContent = clockOf(line.t) + (withId ? `  #${id}` : "");
+  const msg = document.createElement("span");
+  msg.className = /^ore /.test(line.m) ? "m ore" : "m";
   msg.textContent = line.m;
-  if (/^ore /.test(line.m)) msg.classList.add("ore");
+  row.append(ts, msg);
   return row;
 }
 function renderLog() {
@@ -1974,13 +2270,26 @@ function renderLog() {
   box.scrollTop = box.scrollHeight;
 }
 function addLog({ id, line }) {
-  if (!logs.has(id)) logs.set(id, []);
-  const l = logs.get(id);
+  let l = logs.get(id);
+  if (!l) { l = []; logs.set(id, l); }
   l.push(line);
-  if (l.length > LOG_MAX) l.shift();
+  if (l.length > LOG_MAX + 250) l.splice(0, l.length - LOG_MAX);
   if ((id !== selId && !allSel && !$("allLogs").checked) || $("logPane").style.display === "none") return; // (it's filled when it's opened)
   newLines.push([id, line]);
   if (!logTimer) logTimer = setTimeout(flushLog, 150);
+}
+function addLogs(batch) {
+  const showAll = allSel || $("allLogs").checked, open = $("logPane").style.display !== "none";
+  let added = false;
+  for (let i = 0; i < batch.length; i++) {
+    const { id, line } = batch[i];
+    let l = logs.get(id);
+    if (!l) { l = []; logs.set(id, l); }
+    l.push(line);
+    if (l.length > LOG_MAX + 250) l.splice(0, l.length - LOG_MAX);
+    if (open && (showAll || id === selId)) { newLines.push([id, line]); added = true; }
+  }
+  if (added && !logTimer) logTimer = setTimeout(flushLog, 150);
 }
 function flushLog() {
   logTimer = null;
@@ -2186,9 +2495,9 @@ document.querySelectorAll(".tg").forEach((el) => {
     if (k in show) { show[k] = on; rebuildAll(); }
     else view[k] = on;
     if (k === "cut") CUT.on.value = on ? 1 : 0;
-    if (k === "routes") for (const b of bots.values()) if (b.line) showRoute(b);
+    if (k === "routes") { routesDirty = true; syncRoutes(); }
     if (k === "area" && areaBox) areaBox.visible = on;
-    if (k === "labels") for (const b of bots.values()) if (b.label) b.label.visible = on;
+    if (k === "labels") { botsDirty = true; labelInst.visible = on && labelInst.count > 0; }
     invalidate();
   };
 });
@@ -2272,10 +2581,10 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   if (!locked && (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4)) return;
   if (locked) mouse.set(0, 0); else mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(mouse, camera);
-  const list = [...bots.values()].filter((b) => b.obj && b.obj.visible);
   let best = null, bd = Infinity;
-  for (const b of list) { // nearest turtle to the click ray
-    const d = ray.ray.distanceToPoint(b.obj.position);
+  for (const b of bots.values()) { // nearest turtle to the click ray
+    if (!b.visible || !b.pos3) continue;
+    const d = ray.ray.distanceToPoint(b.pos3);
     if (d < 0.9 && d < bd) { bd = d; best = b; }
   }
   if (best && (allSel || best.s.id !== selId)) select(best.s.id, false);
@@ -2426,11 +2735,11 @@ const touched = () => { lastInput = performance.now(); };
 canvasEl.addEventListener("pointerdown", touched);
 canvasEl.addEventListener("wheel", touched, { passive: true });
 addEventListener("pointermove", (e) => { if (e.buttons || isLocked()) touched(); });
-const FPS = { input: 60, idle: 15, away: 5 }; // (60 at most, whatever the screen can do)
+const FPS = { input: 60, idle: 30, away: 4 }; // smooth 30fps watching, 60fps interacting, 4fps unfocused
 let nextFrame = 0;
 // The same easing at any frame rate (share = how much of the way in 1/hz of a second).
 const ease = (share, hz, dt) => 1 - (1 - share) ** (dt * hz);
-const shown = [];
+const shown = [], cutPts = [];
 function frame() {
   requestAnimationFrame(frame);
   if (document.hidden) return;
@@ -2444,26 +2753,62 @@ function frame() {
   lastFrame = now;
   const glide = ease(0.16, 60, dt), turn = ease(0.18, 60, dt), chase = ease(0.1, 60, dt);
   for (const b of bots.values()) {
-    if (!b.obj || !b.target || !b.obj.visible) continue;
-    let dy = b.yaw - b.obj.rotation.y;
+    if (!b.visible || !b.pos3 || !b.target) continue;
+    if (b.glidePts) {
+      const pts = b.glidePts, maxU = pts.length - 1.05;
+      const u = Math.min(maxU, Math.max(0, (now - b.glideAt) / b.glideStepMs));
+      const idx = Math.min(pts.length - 2, u | 0), f = u - idx;
+      const p0 = pts[idx], p1 = pts[idx + 1];
+      b.target.set(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f, p0[2] + (p1[2] - p0[2]) * f);
+      const dx = p1[0] - p0[0], dz = p1[2] - p0[2];
+      if (dx || dz) b.yaw = -(Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? 1 : 3) : (dz > 0 ? 2 : 0)) * Math.PI / 2;
+      if (u < maxU) moving = true;
+    }
+    let dy = b.yaw - b.yawCur;
     if (dy) dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    if (b.obj.position.distanceToSquared(b.target) > 1e-5) { b.obj.position.lerp(b.target, glide); moving = true; }
-    else b.obj.position.copy(b.target);
-    if (Math.abs(dy) > 1e-3) { b.obj.rotation.y += dy * turn; moving = true; }
-    else b.obj.rotation.y = b.yaw;
+    if (b.pos3.distanceToSquared(b.target) > 1e-5) { b.pos3.lerp(b.target, glide); moving = true; botsDirty = true; }
+    else if (!b.pos3.equals(b.target)) { b.pos3.copy(b.target); botsDirty = true; }
+    if (Math.abs(dy) > 1e-3) { b.yawCur += dy * turn; moving = true; botsDirty = true; }
+    else if (b.yawCur !== b.yaw) { b.yawCur = b.yaw; botsDirty = true; }
+  }
+  const selB = !allSel ? bots.get(selId) : null;
+  if (selB && selB.visible && selB.pos3) {
+    marker.visible = true;
+    marker.position.copy(selB.pos3);
+  } else {
+    marker.visible = false;
   }
   shown.length = 0;
-  if (allSel) { for (const b of bots.values()) if (b.obj && b.obj.visible) shown.push(b); } else { const b = bots.get(selId); if (b && b.obj && b.obj.visible) shown.push(b); }
-  const n = Math.min(shown.length, CUT_MAX);
+  if (allSel) { for (const b of bots.values()) if (b.visible && b.pos3) shown.push(b); }
+  else if (selB && selB.visible && selB.pos3) shown.push(selB);
+  // Cluster nearby turtles when many are selected so every turtle stays uncovered with far fewer GPU shader iterations.
+  cutPts.length = 0;
+  if (shown.length <= 8) {
+    for (let i = 0; i < shown.length; i++) cutPts.push(shown[i].pos3);
+  } else {
+    const mergeR2 = Math.max(1.5, CUT.radius.value * 0.4) ** 2;
+    for (let i = 0; i < shown.length; i++) {
+      const p = shown[i].pos3;
+      let covered = false;
+      for (let j = 0; j < cutPts.length; j++) if (p.distanceToSquared(cutPts[j]) <= mergeR2) { covered = true; break; }
+      if (!covered) cutPts.push(p);
+    }
+    if (cutPts.length > CUT_MAX) {
+      const cp = camera.position;
+      cutPts.sort((a, b) => a.distanceToSquared(cp) - b.distanceToSquared(cp));
+      cutPts.length = CUT_MAX;
+    }
+  }
+  const n = cutPts.length;
   if (CUT.n.value !== n) { CUT.n.value = n; moving = true; }
   for (let i = 0; i < n; i++) {
     const c = CUT.centers.value[i];
-    if (!c.equals(shown[i].obj.position)) { c.copy(shown[i].obj.position); moving = true; }
+    if (!c.equals(cutPts[i])) { c.copy(cutPts[i]); moving = true; }
   }
   setPivot(!view.follow);
   if (view.follow && shown.length) { // one turtle, or the middle of all of them
     tmpV.set(0, 0, 0);
-    for (const b of shown) tmpV.add(b.obj.position);
+    for (const b of shown) tmpV.add(b.pos3);
     tmpV.divideScalar(shown.length).sub(controls.target);
     if (tmpV.lengthSq() > 1e-5) {
       tmpV.multiplyScalar(chase);
@@ -2474,8 +2819,10 @@ function frame() {
   }
   controls.dampingFactor = ease(0.08, 200, dt);
   if (controls.update()) moving = true; // (damping still settling)
-  if (moving || dirty) {
+  if (moving || dirty || botsDirty || routesDirty) {
     dirty = false;
+    syncBots();
+    syncRoutes();
     prepareMap();
     renderer.render(scene, camera);
     turnCompass();
@@ -2511,6 +2858,7 @@ function connect() {
   es.addEventListener("bot", (e) => applyBot(JSON.parse(e.data)));
   es.addEventListener("bots", (e) => { for (const n of JSON.parse(e.data)) applyNews(n); });
   es.addEventListener("log", (e) => addLog(JSON.parse(e.data)));
+  es.addEventListener("logs", (e) => addLogs(JSON.parse(e.data)));
   es.addEventListener("missing", (e) => showMissing(JSON.parse(e.data)));
   es.addEventListener("botgone", (e) => dropBot(JSON.parse(e.data).id));
   es.addEventListener("config", () => { loadArea(); if (configOpen()) loadConfigPane(); });

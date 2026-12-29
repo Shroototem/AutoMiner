@@ -21,8 +21,10 @@ const createAssets = require("./lib/assets");
 const createCatalog = require("./lib/catalog");
 const ws = require("./lib/ws");
 const { World } = require("./lib/world");
+const { Cells } = require("./lib/fluids");
 const { Config } = require("./lib/config");
 const { Fleet } = require("./lib/fleet");
+const gzipAsync = (buf, opts) => new Promise((res, rej) => zlib.gzip(buf, opts, (e, out) => (e ? rej(e) : res(out))));
 
 // ------------------------------------------------------------------ options
 const LODESTONE = path.join(os.homedir(), ".local/share/lodestone");
@@ -84,7 +86,7 @@ const sse = (event, text) => `event: ${event}\ndata: ${text}\n\n`;
 function broadcast(event, data) { sendAll(event, JSON.stringify(data)); }
 function sendAll(event, text) { const m = sse(event, text); for (const c of clients) c.write(m); }
 
-const pendingCells = new Map(); // dim -> [x, y, z, pid, ...]
+const pendingCells = new Map(); // dim -> Cells(pid)
 let palFrom = null;
 let cellTimer = null;
 function flushCells() {
@@ -93,7 +95,13 @@ function flushCells() {
     broadcast("palette", { from: palFrom, entries: world.palette.slice(palFrom) });
     palFrom = null;
   }
-  for (const [d, c] of pendingCells) broadcast("cells", { d, c: [...c.values()].flat() });
+  for (const [d, cells] of pendingCells) {
+    const flat = [];
+    for (const s of cells.secs.values()) {
+      for (const [i, pid] of s) flat.push(s.x + (i & 15), s.y + (i >> 8), s.z + ((i >> 4) & 15), pid);
+    }
+    if (flat.length) broadcast("cells", { d, c: flat });
+  }
   pendingCells.clear();
 }
 world.onChange((kind, d, x, y, z, pid) => {
@@ -101,15 +109,47 @@ world.onChange((kind, d, x, y, z, pid) => {
   if (kind !== "cell") { if (palFrom === null || d < palFrom) palFrom = d; }
   else {
     let a = pendingCells.get(d);
-    if (!a) { a = new Map(); pendingCells.set(d, a); }
-    a.set(`${x},${y},${z}`, [x, y, z, pid]); // (only what it became last)
+    if (!a) { a = new Cells(); pendingCells.set(d, a); }
+    a.set(x, y, z, pid); // (only what it became last, zero string keys)
   }
   if (!cellTimer) cellTimer = setTimeout(flushCells, 80);
 });
 
+const pendingLogs = [];
+let logTimer = null;
+function flushLogs() {
+  logTimer = null;
+  if (!pendingLogs.length) return;
+  const batch = pendingLogs.splice(0, pendingLogs.length);
+  if (clients.size) broadcast("logs", batch);
+}
+
 const botsNew = new Set(), botSent = new Map(); // turtles with news, and id -> what the page was told last
 let botTimer = null;
-const sameValue = (a, b) => a === b || (!!a && !!b && typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b));
+function sameValue(k, a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (k === "pos") return a.x === b.x && a.y === b.y && a.z === b.z && a.f === b.f;
+  if (k === "stats") return a.ores === b.ores && a.dug === b.dug && a.moves === b.moves && a.trips === b.trips && a.delivered === b.delivered && a.lava === b.lava && a.filled === b.filled;
+  if (k === "tools") return a.left === b.left && a.right === b.right;
+  if (k === "chest") return a.x === b.x && a.y === b.y && a.z === b.z;
+  if (k === "inv") {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i], y = b[i];
+      if (x === y) continue;
+      if (!x || !y || x.name !== y.name || x.count !== y.count) return false;
+    }
+    return true;
+  }
+  if (k === "levels") {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+  if (k === "misplaced") return a.ad === b.ad && a.found === b.found && a.gps === b.gps;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
 // What changed since the last time. A route is sent once, after that only how far along it is (`step`).
 function news(bot) {
   const s = snapshot(bot), was = botSent.get(bot.id), out = { id: bot.id }, now = {}, r = bot.route;
@@ -117,7 +157,7 @@ function news(bot) {
   delete s.route;
   if (s.online) delete s.lastSeen; // (only shown for one that's offline)
   s.stats = { ...s.stats };
-  for (const k in s) { now[k] = s[k]; if (!was || !sameValue(s[k], was.s[k])) { if (k !== "id") any = true; out[k] = s[k]; } }
+  for (const k in s) { now[k] = s[k]; if (!was || !sameValue(k, s[k], was.s[k])) { if (k !== "id") any = true; out[k] = s[k]; } }
   if (was && was.route === r) { now.step = was.len - r.length; if (now.step !== was.step) { out.step = now.step; any = true; } } else { out.route = r; now.step = out.step = 0; any = true; }
   botSent.set(bot.id, { s: now, route: r, len: was && was.route === r ? was.len : r.length, step: now.step });
   return any ? out : null;
@@ -142,13 +182,18 @@ const fleet = new Fleet({
     botsNew.add(bot);
     if (!botTimer) botTimer = setTimeout(flushBots, 120);
   },
-  onLog: (bot, line) => { if (clients.size) broadcast("log", { id: bot.id, line }); },
+  onLog: (bot, line) => {
+    if (!clients.size) return;
+    pendingLogs.push({ id: bot.id, line });
+    if (pendingLogs.length >= 64) { clearTimeout(logTimer); flushLogs(); }
+    else if (!logTimer) logTimer = setTimeout(flushLogs, 150);
+  },
   updateAgent: (bot) => runCommand(bot, "update", {}),
   modpack: opt.instance,
   onFind: () => broadcast("missing", fleet.finder.state()),
   onRemove: (id) => { for (const b of botsNew) if (b.id === id) botsNew.delete(b); botSent.delete(id); broadcast("botgone", { id }); },
 });
-setInterval(() => { try { world.flush(); } catch (e) { console.error("map save failed:", e.message); } }, 3000).unref();
+setInterval(() => { world.flushAsync().catch((e) => console.error("map save failed:", e.message)); }, 3000).unref();
 setInterval(() => { for (const c of clients) c.write(": ping\n\n"); }, 20000).unref();
 config.onChange(() => broadcast("config", {}));
 
@@ -288,7 +333,6 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
       res.write("retry: 1000\n\n");
       clients.add(res);
-      botSent.clear(); // (the next news is complete, so it fits what this page has)
       botSent.clear(); // (a new page knows what "hello" says, not what was sent before)
       req.on("close", () => clients.delete(res));
       res.write(sse("hello", JSON.stringify({
@@ -300,7 +344,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && p === "/api/world.bin") {
       const d = String(u.searchParams.get("d") || "overworld");
-      const gz = zlib.gzipSync(world.encode(d), { level: 4 });
+      const gz = await gzipAsync(world.encode(d), { level: 4 });
       res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Encoding": "gzip", "Cache-Control": "no-store" });
       return res.end(gz);
     }
